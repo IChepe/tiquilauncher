@@ -13,6 +13,7 @@
   import Console from "$lib/components/Console.svelte";
   import NewInstanceModal from "$lib/components/NewInstanceModal.svelte";
   import WorldPicker from "$lib/components/WorldPicker.svelte";
+  import ManualFiles from "$lib/components/ManualFiles.svelte";
   import Icon from "$lib/components/Icon.svelte";
 
   let ready = $state(false);
@@ -54,6 +55,7 @@
 {#if app.showLogin}<Login />{/if}
 {#if app.showNewInstance}<NewInstanceModal />{/if}
 {#if app.worldPicker}<WorldPicker />{/if}
+{#if app.manualFiles}<ManualFiles />{/if}
 
 {#if app.toast}
   <div class="toast {app.toast.kind}" role="status">{app.toast.text}</div>

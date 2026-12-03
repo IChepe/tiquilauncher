@@ -34,7 +34,7 @@ pub struct ContentItem {
     pub project_id: Option<String>,
 }
 
-fn check_kind(kind: &str) -> Result<()> {
+pub(crate) fn check_kind(kind: &str) -> Result<()> {
     if !KINDS.contains(&kind) {
         bail!("Tipo de contenido desconocido: {kind}");
     }
@@ -97,20 +97,20 @@ fn index_path(inst_dir: &Path) -> PathBuf {
     inst_dir.join("tiqui-content.json")
 }
 
-fn load_index(inst_dir: &Path) -> BTreeMap<String, ContentMeta> {
+pub(crate) fn load_index(inst_dir: &Path) -> BTreeMap<String, ContentMeta> {
     std::fs::read(index_path(inst_dir))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
 }
 
-fn save_index(inst_dir: &Path, idx: &BTreeMap<String, ContentMeta>) -> Result<()> {
+pub(crate) fn save_index(inst_dir: &Path, idx: &BTreeMap<String, ContentMeta>) -> Result<()> {
     std::fs::write(index_path(inst_dir), serde_json::to_vec_pretty(idx)?)?;
     Ok(())
 }
 
 /// Ruta relativa segura: sin `..`, sin rutas absolutas.
-fn safe_rel(p: &str) -> Result<PathBuf> {
+pub(crate) fn safe_rel(p: &str) -> Result<PathBuf> {
     let path = Path::new(p);
     if p.is_empty() || !path.components().all(|c| matches!(c, Component::Normal(_))) {
         bail!("Ruta de archivo no permitida: {p}");
@@ -118,7 +118,7 @@ fn safe_rel(p: &str) -> Result<PathBuf> {
     Ok(path.to_path_buf())
 }
 
-fn safe_file_name(name: &str) -> Result<String> {
+pub(crate) fn safe_file_name(name: &str) -> Result<String> {
     let rel = safe_rel(name)?;
     if rel.components().count() != 1 {
         bail!("Nombre de archivo no permitido: {name}");
@@ -126,7 +126,7 @@ fn safe_file_name(name: &str) -> Result<String> {
     Ok(name.to_string())
 }
 
-fn folder_for(kind: &str, world: Option<&str>) -> Result<PathBuf> {
+pub(crate) fn folder_for(kind: &str, world: Option<&str>) -> Result<PathBuf> {
     Ok(match kind {
         "mod" => PathBuf::from("mods"),
         "resourcepack" => PathBuf::from("resourcepacks"),

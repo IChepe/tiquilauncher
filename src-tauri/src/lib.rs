@@ -1,4 +1,5 @@
 mod auth;
+mod curseforge;
 mod download;
 mod instances;
 mod java;
@@ -35,12 +36,15 @@ fn root(app: &AppHandle) -> CmdResult<PathBuf> {
 #[serde(rename_all = "camelCase")]
 struct AppInfo {
     version: &'static str,
+    /// true si esta compilación trae la API key de CurseForge.
+    curseforge: bool,
 }
 
 #[tauri::command]
 fn app_info() -> AppInfo {
     AppInfo {
         version: env!("CARGO_PKG_VERSION"),
+        curseforge: curseforge::enabled(),
     }
 }
 
@@ -237,10 +241,12 @@ fn skin_library_delete(app: AppHandle, id: String) -> CmdResult<()> {
     skins::library_delete(&root(&app)?, &id).map_err(err)
 }
 
-// ---------- Modrinth ----------
+// ---------- Modrinth y CurseForge ----------
 
+/// `source`: "modrinth" o "curseforge". Ambos devuelven el mismo formato.
 #[tauri::command]
 async fn mr_search(
+    source: String,
     query: String,
     kind: String,
     game_version: Option<String>,
@@ -248,11 +254,15 @@ async fn mr_search(
     index: String,
     offset: u32,
 ) -> CmdResult<serde_json::Value> {
-    modrinth::search(&query, &kind, game_version.as_deref(), loader.as_deref(), &index, offset)
-        .await
-        .map_err(err)
+    let (gv, ld) = (game_version.as_deref(), loader.as_deref());
+    match source.as_str() {
+        "curseforge" => curseforge::search(&query, &kind, gv, ld, &index, offset).await,
+        _ => modrinth::search(&query, &kind, gv, ld, &index, offset).await,
+    }
+    .map_err(err)
 }
 
+/// Los proyectos de CurseForge llegan con el prefijo "cf:".
 #[tauri::command]
 async fn mr_install(
     app: AppHandle,
@@ -263,15 +273,31 @@ async fn mr_install(
 ) -> CmdResult<Vec<String>> {
     let root = root(&app)?;
     let inst = instances::get(&root, &instance).map_err(err)?;
-    modrinth::install(&app, &root, &inst, &project, &kind, world.as_deref())
-        .await
-        .map_err(err)
+    if project.starts_with(curseforge::PREFIX) {
+        curseforge::install(&app, &root, &inst, &project, &kind, world.as_deref()).await
+    } else {
+        modrinth::install(&app, &root, &inst, &project, &kind, world.as_deref()).await
+    }
+    .map_err(err)
+}
+
+#[derive(Serialize)]
+struct ModpackResult {
+    instance: Instance,
+    /// Archivos que el autor no deja descargar automáticamente (solo CurseForge).
+    manual: Vec<curseforge::ManualFile>,
 }
 
 #[tauri::command]
-async fn mr_install_modpack(app: AppHandle, project: String) -> CmdResult<Instance> {
+async fn mr_install_modpack(app: AppHandle, project: String) -> CmdResult<ModpackResult> {
     let root = root(&app)?;
-    modrinth::install_modpack(&app, &root, &project).await.map_err(err)
+    if project.starts_with(curseforge::PREFIX) {
+        let (instance, manual) = curseforge::install_modpack(&app, &root, &project).await.map_err(err)?;
+        Ok(ModpackResult { instance, manual })
+    } else {
+        let instance = modrinth::install_modpack(&app, &root, &project).await.map_err(err)?;
+        Ok(ModpackResult { instance, manual: vec![] })
+    }
 }
 
 #[tauri::command]

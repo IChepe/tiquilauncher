@@ -7,8 +7,10 @@ import {
   type GameLog,
   type GameState,
   type Instance,
+  type ManualFile,
   type Progress,
   type Settings,
+  type Source,
 } from "./api";
 import { applyTheme, THEMES, type ThemeId } from "./themes";
 
@@ -19,7 +21,7 @@ class AppState {
   view = $state<View>("home");
   instances = $state<Instance[]>([]);
   settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque" });
-  info = $state({ version: "" });
+  info = $state({ version: "", curseforge: false });
   /** Cuenta premium. Sin ella se puede explorar el launcher, pero no jugar. */
   account = $state<Account | null>(null);
   showLogin = $state(false);
@@ -27,7 +29,8 @@ class AppState {
 
   selectedId = $state<string | null>(null);
   detailId = $state<string | null>(null);
-  explore = $state<{ kind: ContentKind; query: string; target: string | null; index: string }>({
+  explore = $state<{ source: Source; kind: ContentKind; query: string; target: string | null; index: string }>({
+    source: "modrinth",
     kind: "mod",
     query: "",
     target: null,
@@ -170,8 +173,8 @@ class AppState {
     this.view = "instance";
   }
 
-  browse(kind: ContentKind, target: string | null, query = "") {
-    this.explore = { ...this.explore, kind, target, query };
+  browse(kind: ContentKind, target: string | null, query = "", source: Source = this.explore.source) {
+    this.explore = { ...this.explore, source, kind, target, query };
     this.view = "explore";
   }
 
@@ -181,6 +184,8 @@ class AppState {
   /** project_ids instalados, por instancia. */
   installedIds = $state<Record<string, string[]>>({});
   worldPicker = $state<{ instance: string; project: string; title: string } | null>(null);
+  /** Mods de un modpack de CurseForge que el autor no deja descargar automáticamente. */
+  manualFiles = $state<{ instance: string; name: string; files: ManualFile[] } | null>(null);
 
   async loadInstalled(instanceId: string) {
     const kinds: ContentKind[] = ["mod", "resourcepack", "shader"];
@@ -209,10 +214,11 @@ class AppState {
     this.installing[project] = true;
     try {
       if (kind === "modpack") {
-        const inst = await api.installModpack(project);
+        const { instance: inst, manual } = await api.installModpack(project);
         await this.refresh();
         this.selectedId = inst.id;
-        this.notify("ok", `Modpack "${inst.name}" listo para jugar.`);
+        if (manual.length) this.manualFiles = { instance: inst.id, name: inst.name, files: manual };
+        else this.notify("ok", `Modpack "${inst.name}" listo para jugar.`);
       } else {
         const done = await api.install(target!.id, project, kind, world);
         await this.loadInstalled(target!.id);

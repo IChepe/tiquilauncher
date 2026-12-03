@@ -35,7 +35,7 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 |---|---|
 | 🎮 **Jugar** | Descarga y verifica (SHA1) el juego, librerías, recursos y el Java correcto de los servidores oficiales de Mojang. |
 | 🧩 **Motores de mods** | **Fabric** y **Quilt** listos. **Forge y NeoForge: próximamente.** |
-| 🔎 **Modrinth integrado** | Busca e instala mods (con sus dependencias), modpacks (`.mrpack`), resource packs, shaders y data packs. Solo muestra lo compatible con tu instancia. |
+| 🔎 **Modrinth y CurseForge** | Busca e instala mods (con sus dependencias), modpacks (`.mrpack`), resource packs, shaders y data packs. Solo muestra lo compatible con tu instancia. |
 | 📦 **Instancias** | Cada instancia tiene sus propios mundos, mods y ajustes. Activa, desactiva o borra mods. |
 | 👕 **Skins y capas** | Vista 3D de tu skin, sube skins nuevas (clásica o delgada), cambia de capa y guarda tus skins en una biblioteca. |
 | 🎨 **4 temas ticos** | Bosque Nuboso, Carreta de Sarchí, Tricolor (modo claro) y Arenal al atardecer, con banners en pixel art. |
@@ -49,7 +49,7 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 - [x] Modrinth: mods, modpacks, resource packs, shaders y data packs
 - [x] Skins y capas
 - [ ] Forge y NeoForge
-- [ ] CurseForge
+- [x] CurseForge (necesita API key: ver [docs/CURSEFORGE.md](docs/CURSEFORGE.md))
 - [ ] Actualizaciones automáticas del launcher
 
 ### 🛠️ Compilar
@@ -86,7 +86,7 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 |---|---|
 | 🎮 **Play** | Downloads and verifies (SHA1) the game, libraries, assets and the right Java runtime from Mojang's official servers. |
 | 🧩 **Mod loaders** | **Fabric** and **Quilt** supported. **Forge and NeoForge: coming soon.** |
-| 🔎 **Modrinth built in** | Search and install mods (with their dependencies), modpacks (`.mrpack`), resource packs, shaders and data packs. Only shows what is compatible with your instance. |
+| 🔎 **Modrinth & CurseForge** | Search and install mods (with their dependencies), modpacks (`.mrpack`), resource packs, shaders and data packs. Only shows what is compatible with your instance. |
 | 📦 **Instances** | Each instance has its own worlds, mods and settings. Enable, disable or delete mods. |
 | 👕 **Skins & capes** | 3D skin preview, upload new skins (classic or slim), switch capes and keep a skin library. |
 | 🎨 **4 Costa Rican themes** | Cloud Forest, Sarchí Oxcart, Tricolor (light mode) and Arenal at Sunset, with pixel-art banners. |
@@ -100,7 +100,7 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 - [x] Modrinth: mods, modpacks, resource packs, shaders and data packs
 - [x] Skins and capes
 - [ ] Forge and NeoForge
-- [ ] CurseForge
+- [x] CurseForge (needs an API key: see [docs/CURSEFORGE.md](docs/CURSEFORGE.md))
 - [ ] Launcher auto-updates
 
 ### 🛠️ Build

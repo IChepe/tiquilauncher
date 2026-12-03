@@ -43,7 +43,7 @@
     const version = sel?.version ?? null;
     const loader = sel?.loader ?? null;
     api
-      .search("", kind, kind === "mod" ? version : null, kind === "mod" ? loader : null, "downloads", 0)
+      .search("modrinth", "", kind, kind === "mod" ? version : null, kind === "mod" ? loader : null, "downloads", 0)
       .then((r) => (featured = r.hits.slice(0, 3)))
       .catch(() => (featured = []));
   });
@@ -106,11 +106,11 @@
   {#if featured.length}
     <div class="head">
       <h2>Descubrir en Modrinth</h2>
-      <button class="link" onclick={() => app.browse(featuredKind, sel?.id ?? null)}>Explorar todo</button>
+      <button class="link" onclick={() => app.browse(featuredKind, sel?.id ?? null, "", "modrinth")}>Explorar todo</button>
     </div>
     <div class="row mods">
       {#each featured as hit, i (hit.project_id)}
-        <button class="mod" onclick={() => app.browse(featuredKind, sel?.id ?? null, hit.title)}>
+        <button class="mod" onclick={() => app.browse(featuredKind, sel?.id ?? null, hit.title, "modrinth")}>
           <InstanceIcon name={hit.title} url={hit.icon_url} index={i + 1} size={56} />
           <div class="mod-info">
             <strong>{hit.title}</strong>

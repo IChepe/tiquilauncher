@@ -50,6 +50,7 @@
     const filterBy = kind !== "modpack" ? target : null;
     try {
       const r = await api.search(
+        app.explore.source,
         app.explore.query,
         kind,
         filterBy?.version ?? null,
@@ -67,11 +68,18 @@
     }
   }
 
+  const cfMissing = $derived(app.explore.source === "curseforge" && !app.info.curseforge);
+
   $effect(() => {
+    app.explore.source;
     app.explore.kind;
     app.explore.query;
     app.explore.index;
     target?.id;
+    if (cfMissing) {
+      hits = [];
+      return;
+    }
     search(true);
   });
 
@@ -82,16 +90,26 @@
 </script>
 
 <section class="explore">
-  <div class="tabs kinds">
-    {#each kinds as k}
-      <button class:active={app.explore.kind === k.kind} onclick={() => (app.explore.kind = k.kind)}>{k.label}</button>
-    {/each}
+  <div class="bar">
+    <div class="tabs kinds">
+      {#each kinds as k}
+        <button class:active={app.explore.kind === k.kind} onclick={() => (app.explore.kind = k.kind)}>{k.label}</button>
+      {/each}
+    </div>
+    <div class="tabs sources" role="group" aria-label="Fuente">
+      <button class:active={app.explore.source === "modrinth"} onclick={() => (app.explore.source = "modrinth")}>
+        <span class="dot mr"></span> Modrinth
+      </button>
+      <button class:active={app.explore.source === "curseforge"} onclick={() => (app.explore.source = "curseforge")}>
+        <span class="dot cf"></span> CurseForge
+      </button>
+    </div>
   </div>
 
   <div class="filters">
     <label class="search">
       <Icon name="search" size={16} />
-      <input bind:value={query} oninput={onInput} placeholder="Buscar en Modrinth…" />
+      <input bind:value={query} oninput={onInput} placeholder={app.explore.source === "curseforge" ? "Buscar en CurseForge…" : "Buscar en Modrinth…"} />
     </label>
     {#if needsTarget}
       <label class="field">
@@ -124,9 +142,16 @@
     <p class="hint">Instalar un modpack crea una instancia nueva con todo listo. Por ahora se soportan modpacks de Fabric y Quilt.</p>
   {/if}
 
-  {#if error}
+  {#if cfMissing}
     <div class="card empty">
-      <strong>No se pudo conectar con Modrinth</strong>
+      <span class="dot cf big"></span>
+      <strong>CurseForge no está activado en esta versión</strong>
+      <span>CurseForge exige una API key que se agrega al compilar TiquiLauncher. Mientras tanto puedes usar Modrinth.</span>
+      <button class="btn soft" onclick={() => (app.explore.source = "modrinth")}>Usar Modrinth</button>
+    </div>
+  {:else if error}
+    <div class="card empty">
+      <strong>No se pudo conectar con {app.explore.source === "curseforge" ? "CurseForge" : "Modrinth"}</strong>
       <span>{error}</span>
       <button class="btn" onclick={() => search(true)}><Icon name="refresh" size={16} /> Reintentar</button>
     </div>
@@ -152,8 +177,33 @@
     flex-direction: column;
     gap: 14px;
   }
-  .kinds {
-    align-self: flex-start;
+  .bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .sources button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot.mr {
+    background: #1bd96a;
+  }
+  .dot.cf {
+    background: #f16436;
+  }
+  .dot.big {
+    width: 28px;
+    height: 28px;
   }
   .filters {
     display: flex;

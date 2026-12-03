@@ -42,6 +42,9 @@ export type SkinProfile = {
 export type LibrarySkin = { id: string; name: string; variant: "classic" | "slim"; added: number; dataUrl: string };
 
 export type ContentKind = "mod" | "modpack" | "resourcepack" | "shader" | "datapack";
+export type Source = "modrinth" | "curseforge";
+export type ManualFile = { name: string; url: string };
+export type ModpackResult = { instance: Instance; manual: ManualFile[] };
 export type ProjectHit = {
   project_id: string;
   slug: string;
@@ -62,7 +65,7 @@ export type GameLog = { instance: string; line: string };
 export type GameState = { instance: string; running: boolean; code: number | null };
 
 export const api = {
-  appInfo: () => invoke<{ version: string }>("app_info"),
+  appInfo: () => invoke<{ version: string; curseforge: boolean }>("app_info"),
   versions: (snapshots: boolean) => invoke<VersionEntry[]>("get_versions", { snapshots }),
   listInstances: () => invoke<Instance[]>("list_instances"),
   createInstance: (name: string, version: string, loader: Loader) =>
@@ -90,11 +93,18 @@ export const api = {
   skinLibrary: () => invoke<LibrarySkin[]>("skin_library"),
   skinLibraryDelete: (id: string) => invoke<void>("skin_library_delete", { id }),
 
-  search: (query: string, kind: ContentKind, gameVersion: string | null, loader: string | null, index: string, offset: number) =>
-    invoke<SearchResult>("mr_search", { query, kind, gameVersion, loader, index, offset }),
+  search: (
+    source: Source,
+    query: string,
+    kind: ContentKind,
+    gameVersion: string | null,
+    loader: string | null,
+    index: string,
+    offset: number,
+  ) => invoke<SearchResult>("mr_search", { source, query, kind, gameVersion, loader, index, offset }),
   install: (instance: string, project: string, kind: ContentKind, world: string | null) =>
     invoke<string[]>("mr_install", { instance, project, kind, world }),
-  installModpack: (project: string) => invoke<Instance>("mr_install_modpack", { project }),
+  installModpack: (project: string) => invoke<ModpackResult>("mr_install_modpack", { project }),
   listContent: (instance: string, kind: ContentKind) => invoke<ContentItem[]>("list_content", { instance, kind }),
   toggleContent: (instance: string, kind: ContentKind, file: string, enabled: boolean) =>
     invoke<void>("toggle_content", { instance, kind, file, enabled }),
