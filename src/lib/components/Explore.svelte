@@ -1,0 +1,225 @@
+<script lang="ts">
+  import { app } from "$lib/state.svelte";
+  import { api, loaderName, type ContentKind, type ProjectHit } from "$lib/api";
+  import Icon from "./Icon.svelte";
+  import ProjectCard from "./ProjectCard.svelte";
+
+  const kinds: { kind: ContentKind; label: string }[] = [
+    { kind: "mod", label: "Mods" },
+    { kind: "modpack", label: "Modpacks" },
+    { kind: "resourcepack", label: "Resource packs" },
+    { kind: "shader", label: "Shaders" },
+    { kind: "datapack", label: "Data packs" },
+  ];
+  const sorts = [
+    { id: "relevance", label: "Relevancia" },
+    { id: "downloads", label: "Más descargados" },
+    { id: "follows", label: "Más seguidos" },
+    { id: "updated", label: "Actualizados" },
+    { id: "newest", label: "Nuevos" },
+  ];
+
+  let hits = $state<ProjectHit[]>([]);
+  let total = $state(0);
+  let loading = $state(false);
+  let error = $state<string | null>(null);
+  let query = $state(app.explore.query);
+  let debounce: ReturnType<typeof setTimeout>;
+  let requestId = 0;
+
+  const target = $derived(app.instances.find((i) => i.id === app.explore.target) ?? null);
+  const needsTarget = $derived(app.explore.kind !== "modpack");
+
+  // Si no hay instancia elegida, se usa la seleccionada en Inicio.
+  $effect(() => {
+    if (needsTarget && !app.explore.target && app.selected) app.explore.target = app.selected.id;
+  });
+  $effect(() => {
+    if (target) app.loadInstalled(target.id);
+  });
+  // La búsqueda desde la barra superior actualiza la caja.
+  $effect(() => {
+    query = app.explore.query;
+  });
+
+  async function search(reset: boolean) {
+    const id = ++requestId;
+    loading = true;
+    error = null;
+    const kind = app.explore.kind;
+    const filterBy = kind !== "modpack" ? target : null;
+    try {
+      const r = await api.search(
+        app.explore.query,
+        kind,
+        filterBy?.version ?? null,
+        kind === "mod" ? (filterBy?.loader ?? null) : null,
+        app.explore.index,
+        reset ? 0 : hits.length,
+      );
+      if (id !== requestId) return;
+      hits = reset ? r.hits : [...hits, ...r.hits];
+      total = r.total_hits;
+    } catch (e) {
+      if (id === requestId) error = String(e);
+    } finally {
+      if (id === requestId) loading = false;
+    }
+  }
+
+  $effect(() => {
+    app.explore.kind;
+    app.explore.query;
+    app.explore.index;
+    target?.id;
+    search(true);
+  });
+
+  function onInput() {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => (app.explore.query = query.trim()), 300);
+  }
+</script>
+
+<section class="explore">
+  <div class="tabs kinds">
+    {#each kinds as k}
+      <button class:active={app.explore.kind === k.kind} onclick={() => (app.explore.kind = k.kind)}>{k.label}</button>
+    {/each}
+  </div>
+
+  <div class="filters">
+    <label class="search">
+      <Icon name="search" size={16} />
+      <input bind:value={query} oninput={onInput} placeholder="Buscar en Modrinth…" />
+    </label>
+    {#if needsTarget}
+      <label class="field">
+        <span>Instalar en</span>
+        <select bind:value={app.explore.target}>
+          {#if !app.instances.length}<option value={null}>No tienes instancias</option>{/if}
+          {#each app.instances as inst (inst.id)}
+            <option value={inst.id}>{inst.name} · {inst.version} {loaderName(inst.loader)}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    <label class="field">
+      <span>Ordenar</span>
+      <select bind:value={app.explore.index}>
+        {#each sorts as s}<option value={s.id}>{s.label}</option>{/each}
+      </select>
+    </label>
+  </div>
+
+  {#if app.explore.kind === "mod" && target?.loader === "vanilla"}
+    <div class="notice">
+      <Icon name="cube" size={18} />
+      <span><b>{target.name}</b> es Vanilla y no puede usar mods. Elige una instancia con Fabric o Quilt, o crea una nueva.</span>
+      <button class="btn sm" onclick={() => (app.showNewInstance = true)}>Nueva instancia</button>
+    </div>
+  {:else if needsTarget && target}
+    <p class="hint">Mostrando solo lo compatible con <b>{target.name}</b> (Minecraft {target.version}{app.explore.kind === "mod" ? ` · ${loaderName(target.loader)}` : ""}).</p>
+  {:else if app.explore.kind === "modpack"}
+    <p class="hint">Instalar un modpack crea una instancia nueva con todo listo. Por ahora se soportan modpacks de Fabric y Quilt.</p>
+  {/if}
+
+  {#if error}
+    <div class="card empty">
+      <strong>No se pudo conectar con Modrinth</strong>
+      <span>{error}</span>
+      <button class="btn" onclick={() => search(true)}><Icon name="refresh" size={16} /> Reintentar</button>
+    </div>
+  {:else if !hits.length && !loading}
+    <div class="card empty"><Icon name="search" size={28} /><strong>Sin resultados</strong></div>
+  {:else}
+    <div class="results">
+      {#each hits as hit, i (hit.project_id)}
+        <ProjectCard {hit} kind={app.explore.kind} {target} index={i} />
+      {/each}
+    </div>
+    {#if loading}
+      <div class="empty"><span class="spinner"></span></div>
+    {:else if hits.length < total}
+      <div class="more"><button class="btn" onclick={() => search(false)}>Cargar más</button></div>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .explore {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .kinds {
+    align-self: flex-start;
+  }
+  .filters {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .search {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .search:focus-within {
+    border-color: var(--accent);
+  }
+  .search input {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    padding: 10px 0;
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .field select {
+    max-width: 280px;
+    padding: 9px 10px;
+  }
+  .hint {
+    margin: -4px 0 0;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .hint b {
+    color: var(--text);
+  }
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--accent-soft);
+  }
+  .notice span {
+    flex: 1;
+  }
+  .results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+    gap: 12px;
+  }
+  .more {
+    display: flex;
+    justify-content: center;
+    padding: 6px 0 12px;
+  }
+</style>

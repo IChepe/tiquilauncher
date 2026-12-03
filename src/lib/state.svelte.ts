@@ -1,0 +1,237 @@
+import { listen } from "@tauri-apps/api/event";
+import {
+  api,
+  type Account,
+  type AuthStatus,
+  type ContentKind,
+  type GameLog,
+  type GameState,
+  type Instance,
+  type Progress,
+  type Settings,
+} from "./api";
+import { applyTheme, THEMES, type ThemeId } from "./themes";
+
+export type View = "home" | "instances" | "instance" | "explore" | "skins" | "settings";
+const MAX_LOG_LINES = 3000;
+
+class AppState {
+  view = $state<View>("home");
+  instances = $state<Instance[]>([]);
+  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque" });
+  info = $state({ version: "" });
+  /** Cuenta premium. Sin ella se puede explorar el launcher, pero no jugar. */
+  account = $state<Account | null>(null);
+  showLogin = $state(false);
+  authStatus = $state<AuthStatus | null>(null);
+
+  selectedId = $state<string | null>(null);
+  detailId = $state<string | null>(null);
+  explore = $state<{ kind: ContentKind; query: string; target: string | null; index: string }>({
+    kind: "mod",
+    query: "",
+    target: null,
+    index: "relevance",
+  });
+
+  progress = $state<Record<string, Progress>>({});
+  busy = $state<Record<string, boolean>>({});
+  running = $state<Record<string, boolean>>({});
+  logs = $state<Record<string, string[]>>({});
+  consoleOpen = $state(false);
+  showNewInstance = $state(false);
+  toast = $state<{ kind: "error" | "ok"; text: string } | null>(null);
+
+  selected = $derived(this.instances.find((i) => i.id === this.selectedId) ?? this.instances[0] ?? null);
+  detail = $derived(this.instances.find((i) => i.id === this.detailId) ?? null);
+  theme = $derived(THEMES[this.settings.theme] ?? THEMES.bosque);
+  playerName = $derived(this.account?.name ?? "Jugador");
+
+  async init() {
+    await listen<Progress>("progress", (e) => {
+      this.progress[e.payload.instance] = e.payload;
+    });
+    await listen<GameLog>("game-log", (e) => {
+      const list = (this.logs[e.payload.instance] ??= []);
+      list.push(e.payload.line);
+      if (list.length > MAX_LOG_LINES) list.splice(0, list.length - MAX_LOG_LINES);
+    });
+    await listen<GameState>("game-state", (e) => {
+      const { instance, running, code } = e.payload;
+      this.running[instance] = running;
+      if (!running && code !== null && code !== 0) {
+        this.notify("error", `El juego se cerró con un error (código ${code}). Revisa la consola.`);
+        this.consoleOpen = true;
+      }
+    });
+    await listen<AuthStatus>("auth-status", (e) => {
+      this.authStatus = e.payload;
+      if (e.payload.state === "done" && e.payload.account) {
+        this.account = e.payload.account;
+        this.showLogin = false;
+        this.notify("ok", `¡Pura vida, ${e.payload.account.name}! Sesión iniciada.`);
+      }
+    });
+
+    const [instances, settings, running, info, account] = await Promise.all([
+      api.listInstances(),
+      api.getSettings(),
+      api.running(),
+      api.appInfo(),
+      api.getAccount(),
+    ]);
+    this.instances = instances;
+    this.settings = settings;
+    this.info = info;
+    this.account = account;
+    applyTheme(settings.theme);
+    for (const id of running) this.running[id] = true;
+  }
+
+  async refresh() {
+    this.instances = await api.listInstances();
+  }
+
+  notify(kind: "error" | "ok", text: string) {
+    this.toast = { kind, text };
+    const current = this.toast;
+    setTimeout(() => {
+      if (this.toast === current) this.toast = null;
+    }, kind === "error" ? 7000 : 3000);
+  }
+
+  async setTheme(id: ThemeId) {
+    applyTheme(id);
+    const next = { ...this.settings, theme: id };
+    this.settings = next;
+    try {
+      await api.saveSettings(next);
+    } catch (e) {
+      this.notify("error", String(e));
+    }
+  }
+
+  async play(id: string) {
+    if (this.busy[id] || this.running[id]) return;
+    // Solo cuentas premium pueden jugar.
+    if (!this.account) {
+      this.showLogin = true;
+      return;
+    }
+    this.busy[id] = true;
+    this.logs[id] = [];
+    try {
+      await api.launch(id);
+      await this.refresh();
+    } catch (e) {
+      this.notify("error", String(e));
+    } finally {
+      this.busy[id] = false;
+      delete this.progress[id];
+    }
+  }
+
+  async stop(id: string) {
+    await api.stop(id);
+  }
+
+  async openFolder(id: string) {
+    try {
+      await api.openFolder(id);
+    } catch (e) {
+      this.notify("error", String(e));
+    }
+  }
+
+  async create(name: string, version: string, loader: Instance["loader"]) {
+    const inst = await api.createInstance(name, version, loader);
+    await this.refresh();
+    this.selectedId = inst.id;
+    return inst;
+  }
+
+  async remove(id: string) {
+    try {
+      await api.deleteInstance(id);
+      if (this.selectedId === id) this.selectedId = null;
+      if (this.detailId === id) {
+        this.detailId = null;
+        this.view = "instances";
+      }
+      await this.refresh();
+    } catch (e) {
+      this.notify("error", String(e));
+    }
+  }
+
+  openInstance(id: string) {
+    this.detailId = id;
+    this.selectedId = id;
+    this.view = "instance";
+  }
+
+  browse(kind: ContentKind, target: string | null, query = "") {
+    this.explore = { ...this.explore, kind, target, query };
+    this.view = "explore";
+  }
+
+  // ---------- Modrinth ----------
+
+  installing = $state<Record<string, boolean>>({});
+  /** project_ids instalados, por instancia. */
+  installedIds = $state<Record<string, string[]>>({});
+  worldPicker = $state<{ instance: string; project: string; title: string } | null>(null);
+
+  async loadInstalled(instanceId: string) {
+    const kinds: ContentKind[] = ["mod", "resourcepack", "shader"];
+    try {
+      const all = await Promise.all(kinds.map((k) => api.listContent(instanceId, k)));
+      this.installedIds[instanceId] = all.flat().flatMap((c) => (c.projectId ? [c.projectId] : []));
+    } catch {
+      this.installedIds[instanceId] = [];
+    }
+  }
+
+  isInstalled(instanceId: string | null | undefined, project: string) {
+    return !!instanceId && (this.installedIds[instanceId] ?? []).includes(project);
+  }
+
+  async install(project: string, title: string, kind: ContentKind, target: Instance | null, world: string | null = null) {
+    if (this.installing[project]) return;
+    if (kind === "datapack" && target && !world) {
+      this.worldPicker = { instance: target.id, project, title };
+      return;
+    }
+    if (kind !== "modpack" && !target) {
+      this.notify("error", "Primero crea o elige una instancia donde instalarlo.");
+      return;
+    }
+    this.installing[project] = true;
+    try {
+      if (kind === "modpack") {
+        const inst = await api.installModpack(project);
+        await this.refresh();
+        this.selectedId = inst.id;
+        this.notify("ok", `Modpack "${inst.name}" listo para jugar.`);
+      } else {
+        const done = await api.install(target!.id, project, kind, world);
+        await this.loadInstalled(target!.id);
+        const extra = done.length > 1 ? ` (+${done.length - 1} dependencias)` : "";
+        this.notify("ok", `${title} instalado en ${target!.name}${extra}.`);
+      }
+    } catch (e) {
+      this.notify("error", String(e));
+    } finally {
+      this.installing[project] = false;
+      delete this.progress[`install:${project}`];
+    }
+  }
+
+  async logout() {
+    await api.logout();
+    this.account = null;
+    this.authStatus = null;
+  }
+}
+
+export const app = new AppState();

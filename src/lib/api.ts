@@ -1,0 +1,114 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { ThemeId } from "./themes";
+
+export type Loader = "vanilla" | "fabric" | "quilt";
+
+export type Instance = {
+  id: string;
+  name: string;
+  version: string;
+  loader: Loader;
+  loaderVersion?: string | null;
+  iconUrl?: string | null;
+  created: number;
+  lastPlayed?: number | null;
+  accent: number;
+};
+
+export type Settings = {
+  ramMb: number;
+  javaPath: string | null;
+  showSnapshots: boolean;
+  theme: ThemeId;
+};
+
+export type VersionEntry = {
+  id: string;
+  type: "release" | "snapshot" | "old_beta" | "old_alpha";
+  url: string;
+  releaseTime: string;
+};
+
+export type Account = { uuid: string; name: string };
+export type DeviceCode = { userCode: string; verificationUri: string; expiresIn: number };
+export type AuthStatus = { state: "waiting" | "xbox" | "minecraft" | "done" | "error"; message: string | null; account: Account | null };
+
+export type SkinProfile = {
+  name: string;
+  uuid: string;
+  skin: { variant: "classic" | "slim"; dataUrl: string } | null;
+  capes: { id: string; alias: string; active: boolean; dataUrl: string }[];
+};
+export type LibrarySkin = { id: string; name: string; variant: "classic" | "slim"; added: number; dataUrl: string };
+
+export type ContentKind = "mod" | "modpack" | "resourcepack" | "shader" | "datapack";
+export type ProjectHit = {
+  project_id: string;
+  slug: string;
+  title: string;
+  description: string;
+  author: string;
+  icon_url: string | null;
+  downloads: number;
+  follows: number;
+  categories: string[];
+  project_type: string;
+};
+export type SearchResult = { hits: ProjectHit[]; offset: number; limit: number; total_hits: number };
+export type ContentItem = { file: string; enabled: boolean; title: string; iconUrl: string | null; projectId: string | null };
+
+export type Progress = { instance: string; stage: string; current: number; total: number };
+export type GameLog = { instance: string; line: string };
+export type GameState = { instance: string; running: boolean; code: number | null };
+
+export const api = {
+  appInfo: () => invoke<{ version: string }>("app_info"),
+  versions: (snapshots: boolean) => invoke<VersionEntry[]>("get_versions", { snapshots }),
+  listInstances: () => invoke<Instance[]>("list_instances"),
+  createInstance: (name: string, version: string, loader: Loader) =>
+    invoke<Instance>("create_instance", { name, version, loader }),
+  deleteInstance: (id: string) => invoke<void>("delete_instance", { id }),
+  openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
+  getSettings: () => invoke<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  running: () => invoke<string[]>("running_instances"),
+  launch: (id: string) => invoke<void>("launch_instance", { id }),
+  stop: (id: string) => invoke<boolean>("stop_instance", { id }),
+
+  getAccount: () => invoke<Account | null>("get_account"),
+  loginStart: () => invoke<DeviceCode>("login_start"),
+  loginCancel: () => invoke<void>("login_cancel"),
+  logout: () => invoke<void>("logout"),
+
+  skinProfile: () => invoke<SkinProfile>("skin_profile"),
+  skinReadFile: (path: string) => invoke<string>("skin_read_file", { path }),
+  skinUpload: (path: string, variant: string, saveAs: string | null) =>
+    invoke<SkinProfile>("skin_upload", { path, variant, saveAs }),
+  skinUseLibrary: (id: string) => invoke<SkinProfile>("skin_use_library", { id }),
+  skinReset: () => invoke<SkinProfile>("skin_reset"),
+  capeSet: (id: string | null) => invoke<SkinProfile>("cape_set", { id }),
+  skinLibrary: () => invoke<LibrarySkin[]>("skin_library"),
+  skinLibraryDelete: (id: string) => invoke<void>("skin_library_delete", { id }),
+
+  search: (query: string, kind: ContentKind, gameVersion: string | null, loader: string | null, index: string, offset: number) =>
+    invoke<SearchResult>("mr_search", { query, kind, gameVersion, loader, index, offset }),
+  install: (instance: string, project: string, kind: ContentKind, world: string | null) =>
+    invoke<string[]>("mr_install", { instance, project, kind, world }),
+  installModpack: (project: string) => invoke<Instance>("mr_install_modpack", { project }),
+  listContent: (instance: string, kind: ContentKind) => invoke<ContentItem[]>("list_content", { instance, kind }),
+  toggleContent: (instance: string, kind: ContentKind, file: string, enabled: boolean) =>
+    invoke<void>("toggle_content", { instance, kind, file, enabled }),
+  deleteContent: (instance: string, kind: ContentKind, file: string) =>
+    invoke<void>("delete_content", { instance, kind, file }),
+  listWorlds: (instance: string) => invoke<string[]>("list_worlds", { instance }),
+};
+
+export function formatCount(n: number) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)} k`;
+  return String(n);
+}
+
+export function loaderName(l: string) {
+  return l === "fabric" ? "Fabric" : l === "quilt" ? "Quilt" : "Vanilla";
+}

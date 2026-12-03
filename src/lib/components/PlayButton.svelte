@@ -1,0 +1,147 @@
+<script lang="ts">
+  import { app } from "$lib/state.svelte";
+  import type { Instance } from "$lib/api";
+  import Icon from "./Icon.svelte";
+
+  let { instance, big = false, mini = false }: { instance: Instance; big?: boolean; mini?: boolean } = $props();
+
+  const busy = $derived(!!app.busy[instance.id]);
+  const running = $derived(!!app.running[instance.id]);
+  const progress = $derived(app.progress[instance.id]);
+  const pct = $derived(progress && progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : null);
+
+  function click(e: MouseEvent) {
+    e.stopPropagation();
+    if (running) app.stop(instance.id);
+    else app.play(instance.id);
+  }
+</script>
+
+{#if mini}
+  <button class="mini" class:running title={running ? "Detener" : app.account ? "Jugar" : "Inicia sesión con Microsoft para jugar"} disabled={busy} onclick={click}>
+    {#if busy}<span class="spinner small"></span>{:else}<Icon name={running ? "stop" : "play"} size={14} />{/if}
+  </button>
+{:else if running}
+  <button class="play running" class:big onclick={click}>
+    <Icon name="stop" size={big ? 18 : 15} />
+    <span>Detener</span>
+  </button>
+{:else}
+  <button class="play" class:big class:busy disabled={busy} onclick={click}>
+    {#if busy}
+      <span class="fill" style:width={pct !== null ? `${pct}%` : "100%"} class:indeterminate={pct === null}></span>
+      <span class="label">
+        <span>{progress?.stage ?? "Preparando"}</span>
+        {#if pct !== null}<span class="pct">{pct}%</span>{/if}
+      </span>
+    {:else if !app.account}
+      <Icon name="logout" size={big ? 18 : 15} />
+      <span>{big ? "Inicia sesión para jugar" : "Iniciar sesión"}</span>
+    {:else}
+      <Icon name="play" size={big ? 18 : 15} />
+      <span class="word">Jugar</span>
+    {/if}
+  </button>
+{/if}
+
+<style>
+  .play {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 112px;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 12px;
+    font-weight: 800;
+    color: var(--on-accent);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 8px 24px -10px var(--accent);
+    transition: transform 0.1s, filter 0.15s;
+  }
+  .play:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+  .play:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .play.big {
+    min-width: 168px;
+    height: 50px;
+    padding: 0 28px;
+    font-size: 16px;
+  }
+  .big .word {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .play.busy {
+    opacity: 1;
+    min-width: 260px;
+    cursor: progress;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+  }
+  .fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    opacity: 0.45;
+    transition: width 0.25s ease;
+  }
+  .fill.indeterminate {
+    opacity: 1;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
+    background-size: 50% 100%;
+    background-repeat: no-repeat;
+    animation: slide 1.2s linear infinite;
+  }
+  @keyframes slide {
+    from { background-position: -100% 0; }
+    to { background-position: 200% 0; }
+  }
+  .label {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .pct {
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+  }
+  .play.running {
+    background: color-mix(in srgb, var(--danger) 16%, transparent);
+    color: var(--danger);
+    box-shadow: none;
+    border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  }
+  .mini {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    flex-shrink: 0;
+    transition: transform 0.1s;
+  }
+  .mini:hover:not(:disabled) {
+    transform: scale(1.06);
+  }
+  .mini.running {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+  }
+  .spinner.small {
+    width: 14px;
+    height: 14px;
+  }
+</style>

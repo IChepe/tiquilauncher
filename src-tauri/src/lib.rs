@@ -1,0 +1,338 @@
+mod auth;
+mod download;
+mod instances;
+mod java;
+mod launch;
+mod loader;
+mod modrinth;
+mod mojang;
+mod skins;
+
+use auth::{Account, AuthState, DeviceCode};
+use instances::{Instance, Settings};
+use launch::{LaunchAuth, Runner};
+use mojang::ManifestEntry;
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+
+type CmdResult<T> = Result<T, String>;
+
+fn err(e: anyhow::Error) -> String {
+    format!("{e:#}")
+}
+
+/// Carpeta de datos del launcher (en Windows: %APPDATA%\com.tiquilauncher.app).
+fn root(app: &AppHandle) -> CmdResult<PathBuf> {
+    app.path().app_data_dir().map_err(|e| e.to_string())
+}
+
+// ---------- Información general ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppInfo {
+    version: &'static str,
+}
+
+#[tauri::command]
+fn app_info() -> AppInfo {
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION"),
+    }
+}
+
+// ---------- Versiones e instancias ----------
+
+#[tauri::command]
+async fn get_versions(app: AppHandle, snapshots: bool) -> CmdResult<Vec<ManifestEntry>> {
+    let manifest = launch::load_manifest(&root(&app)?).await.map_err(err)?;
+    Ok(manifest
+        .versions
+        .into_iter()
+        .filter(|v| v.kind == "release" || (snapshots && v.kind == "snapshot"))
+        .collect())
+}
+
+#[tauri::command]
+fn list_instances(app: AppHandle) -> CmdResult<Vec<Instance>> {
+    instances::list(&root(&app)?).map_err(err)
+}
+
+#[tauri::command]
+async fn create_instance(app: AppHandle, name: String, version: String, loader: String) -> CmdResult<Instance> {
+    let loader_version = match loader.as_str() {
+        "vanilla" => None,
+        "fabric" | "quilt" => Some(loader::latest_version(&loader, &version).await.map_err(err)?),
+        _ => return Err("Cargador no soportado".into()),
+    };
+    instances::create(&root(&app)?, &name, &version, &loader, loader_version, None).map_err(err)
+}
+
+#[tauri::command]
+fn delete_instance(app: AppHandle, runner: State<'_, Arc<Runner>>, id: String) -> CmdResult<()> {
+    if runner.is_active(&id) {
+        return Err("Cierra el juego antes de eliminar la instancia".into());
+    }
+    instances::delete(&root(&app)?, &id).map_err(err)
+}
+
+#[tauri::command]
+fn open_instance_folder(app: AppHandle, id: String) -> CmdResult<()> {
+    let dir = instances::instance_dir(&root(&app)?, &id).map_err(err)?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_settings(app: AppHandle) -> CmdResult<Settings> {
+    Ok(instances::load_settings(&root(&app)?))
+}
+
+#[tauri::command]
+fn save_settings(app: AppHandle, settings: Settings) -> CmdResult<()> {
+    instances::save_settings(&root(&app)?, &settings).map_err(err)
+}
+
+// ---------- Jugar ----------
+
+#[tauri::command]
+fn running_instances(runner: State<'_, Arc<Runner>>) -> Vec<String> {
+    runner.running_ids()
+}
+
+#[tauri::command]
+fn stop_instance(runner: State<'_, Arc<Runner>>, id: String) -> bool {
+    runner.stop(&id)
+}
+
+#[tauri::command]
+async fn launch_instance(
+    app: AppHandle,
+    runner: State<'_, Arc<Runner>>,
+    auth_state: State<'_, Arc<AuthState>>,
+    id: String,
+) -> CmdResult<()> {
+    if runner.is_active(&id) {
+        return Err("Esta instancia ya se está ejecutando".into());
+    }
+    let runner = runner.inner().clone();
+    let auth_state = auth_state.inner().clone();
+    runner.set_busy(&id, true);
+    let result = async {
+        let root = root(&app)?;
+        let mut inst = instances::get(&root, &id).map_err(err)?;
+        let settings = instances::load_settings(&root);
+
+        // Solo cuentas premium: sesión de Microsoft válida con Minecraft comprado.
+        // No existe modo sin cuenta (ni siquiera en desarrollo) para no promover la piratería.
+        let s = auth::session(&auth_state, &root).await.map_err(err)?;
+        let launch_auth = LaunchAuth {
+            name: s.account.name,
+            uuid: s.account.uuid,
+            token: s.token,
+        };
+
+        let prepared = {
+            let _guard = runner.prepare_lock.lock().await;
+            launch::prepare(&app, &root, &inst, &settings, &launch_auth).await.map_err(err)?
+        };
+        inst.last_played = Some(instances::now());
+        instances::save(&root, &inst).map_err(err)?;
+        launch::spawn(app.clone(), runner.clone(), id.clone(), prepared).map_err(err)
+    }
+    .await;
+    runner.set_busy(&id, false);
+    result
+}
+
+// ---------- Cuenta de Microsoft ----------
+
+#[tauri::command]
+fn get_account(app: AppHandle) -> CmdResult<Option<Account>> {
+    Ok(auth::saved_account(&root(&app)?))
+}
+
+#[tauri::command]
+async fn login_start(app: AppHandle, auth_state: State<'_, Arc<AuthState>>) -> CmdResult<DeviceCode> {
+    let root = root(&app)?;
+    auth::start(app, auth_state.inner().clone(), root).await.map_err(err)
+}
+
+#[tauri::command]
+fn login_cancel(auth_state: State<'_, Arc<AuthState>>) {
+    auth::cancel(&auth_state);
+}
+
+#[tauri::command]
+fn logout(app: AppHandle, auth_state: State<'_, Arc<AuthState>>) -> CmdResult<()> {
+    auth::logout(&auth_state, &root(&app)?);
+    Ok(())
+}
+
+// ---------- Skins ----------
+
+#[tauri::command]
+async fn skin_profile(app: AppHandle, auth_state: State<'_, Arc<AuthState>>) -> CmdResult<skins::SkinProfile> {
+    skins::profile(&auth_state, &root(&app)?).await.map_err(err)
+}
+
+#[tauri::command]
+fn skin_read_file(path: String) -> CmdResult<String> {
+    skins::read_file(&path).map(|(_, url)| url).map_err(err)
+}
+
+#[tauri::command]
+async fn skin_upload(
+    app: AppHandle,
+    auth_state: State<'_, Arc<AuthState>>,
+    path: String,
+    variant: String,
+    save_as: Option<String>,
+) -> CmdResult<skins::SkinProfile> {
+    let root = root(&app)?;
+    let (bytes, _) = skins::read_file(&path).map_err(err)?;
+    if let Some(name) = save_as {
+        skins::library_add(&root, &bytes, &name, &variant).map_err(err)?;
+    }
+    skins::upload(&auth_state, &root, bytes, &variant).await.map_err(err)
+}
+
+#[tauri::command]
+async fn skin_use_library(
+    app: AppHandle,
+    auth_state: State<'_, Arc<AuthState>>,
+    id: String,
+) -> CmdResult<skins::SkinProfile> {
+    let root = root(&app)?;
+    let (bytes, variant) = skins::library_bytes(&root, &id).map_err(err)?;
+    skins::upload(&auth_state, &root, bytes, &variant).await.map_err(err)
+}
+
+#[tauri::command]
+async fn skin_reset(app: AppHandle, auth_state: State<'_, Arc<AuthState>>) -> CmdResult<skins::SkinProfile> {
+    skins::reset(&auth_state, &root(&app)?).await.map_err(err)
+}
+
+#[tauri::command]
+async fn cape_set(
+    app: AppHandle,
+    auth_state: State<'_, Arc<AuthState>>,
+    id: Option<String>,
+) -> CmdResult<skins::SkinProfile> {
+    skins::set_cape(&auth_state, &root(&app)?, id).await.map_err(err)
+}
+
+#[tauri::command]
+fn skin_library(app: AppHandle) -> CmdResult<Vec<skins::LibrarySkin>> {
+    Ok(skins::library_list(&root(&app)?))
+}
+
+#[tauri::command]
+fn skin_library_delete(app: AppHandle, id: String) -> CmdResult<()> {
+    skins::library_delete(&root(&app)?, &id).map_err(err)
+}
+
+// ---------- Modrinth ----------
+
+#[tauri::command]
+async fn mr_search(
+    query: String,
+    kind: String,
+    game_version: Option<String>,
+    loader: Option<String>,
+    index: String,
+    offset: u32,
+) -> CmdResult<serde_json::Value> {
+    modrinth::search(&query, &kind, game_version.as_deref(), loader.as_deref(), &index, offset)
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+async fn mr_install(
+    app: AppHandle,
+    instance: String,
+    project: String,
+    kind: String,
+    world: Option<String>,
+) -> CmdResult<Vec<String>> {
+    let root = root(&app)?;
+    let inst = instances::get(&root, &instance).map_err(err)?;
+    modrinth::install(&app, &root, &inst, &project, &kind, world.as_deref())
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+async fn mr_install_modpack(app: AppHandle, project: String) -> CmdResult<Instance> {
+    let root = root(&app)?;
+    modrinth::install_modpack(&app, &root, &project).await.map_err(err)
+}
+
+#[tauri::command]
+fn list_content(app: AppHandle, instance: String, kind: String) -> CmdResult<Vec<modrinth::ContentItem>> {
+    modrinth::list_content(&root(&app)?, &instance, &kind).map_err(err)
+}
+
+#[tauri::command]
+fn toggle_content(app: AppHandle, instance: String, kind: String, file: String, enabled: bool) -> CmdResult<()> {
+    modrinth::toggle_content(&root(&app)?, &instance, &kind, &file, enabled).map_err(err)
+}
+
+#[tauri::command]
+fn delete_content(app: AppHandle, instance: String, kind: String, file: String) -> CmdResult<()> {
+    modrinth::delete_content(&root(&app)?, &instance, &kind, &file).map_err(err)
+}
+
+#[tauri::command]
+fn list_worlds(app: AppHandle, instance: String) -> CmdResult<Vec<String>> {
+    modrinth::list_worlds(&root(&app)?, &instance).map_err(err)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Arc::new(Runner::default()))
+        .manage(Arc::new(AuthState::default()))
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            get_versions,
+            list_instances,
+            create_instance,
+            delete_instance,
+            open_instance_folder,
+            get_settings,
+            save_settings,
+            running_instances,
+            stop_instance,
+            launch_instance,
+            get_account,
+            login_start,
+            login_cancel,
+            logout,
+            skin_profile,
+            skin_read_file,
+            skin_upload,
+            skin_use_library,
+            skin_reset,
+            cape_set,
+            skin_library,
+            skin_library_delete,
+            mr_search,
+            mr_install,
+            mr_install_modpack,
+            list_content,
+            toggle_content,
+            delete_content,
+            list_worlds,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error al iniciar TiquiLauncher");
+}

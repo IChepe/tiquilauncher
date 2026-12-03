@@ -1,0 +1,161 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { api, type Loader, type VersionEntry } from "$lib/api";
+  import { app } from "$lib/state.svelte";
+  import Modal from "./Modal.svelte";
+
+  let name = $state("");
+  let version = $state("");
+  let loader = $state<Loader>("fabric");
+  let snapshots = $state(app.settings.showSnapshots);
+  let versions = $state<VersionEntry[]>([]);
+  let loading = $state(true);
+  let saving = $state(false);
+  let error = $state<string | null>(null);
+
+  const loaders: { id: Loader; label: string; desc: string }[] = [
+    { id: "vanilla", label: "Vanilla", desc: "El juego tal cual" },
+    { id: "fabric", label: "Fabric", desc: "Mods ligeros y rápidos" },
+    { id: "quilt", label: "Quilt", desc: "Compatible con Fabric" },
+  ];
+
+  async function load() {
+    loading = true;
+    error = null;
+    try {
+      versions = await api.versions(snapshots);
+      if (!versions.some((v) => v.id === version)) version = versions[0]?.id ?? "";
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  onMount(load);
+
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!version) return;
+    saving = true;
+    error = null;
+    try {
+      const label = loader === "vanilla" ? "" : ` ${loaders.find((l) => l.id === loader)?.label}`;
+      await app.create(name.trim() || `Minecraft ${version}${label}`, version, loader);
+      app.showNewInstance = false;
+      app.view = "home";
+    } catch (err) {
+      error = String(err);
+    } finally {
+      saving = false;
+    }
+  }
+
+  function close() {
+    app.showNewInstance = false;
+  }
+</script>
+
+<Modal title="Nueva instancia" onclose={close} width={480}>
+  <form id="new-inst" onsubmit={submit}>
+    <label class="field">
+      <span>Nombre</span>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input bind:value={name} placeholder={version ? `Minecraft ${version}` : "Mi mundo"} maxlength="40" autofocus />
+    </label>
+
+    <div class="field">
+      <span>Tipo</span>
+      <div class="loaders">
+        {#each loaders as l}
+          <button type="button" class="loader" class:on={loader === l.id} onclick={() => (loader = l.id)}>
+            <strong>{l.label}</strong>
+            <small>{l.desc}</small>
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <label class="field">
+      <span>Versión de Minecraft</span>
+      <select bind:value={version} disabled={loading}>
+        {#if loading}<option>Cargando versiones…</option>{/if}
+        {#each versions as v (v.id)}
+          <option value={v.id}>{v.id}{v.type === "snapshot" ? "  (snapshot)" : ""}</option>
+        {/each}
+      </select>
+    </label>
+
+    <label class="check">
+      <input type="checkbox" bind:checked={snapshots} onchange={load} />
+      <span>Mostrar snapshots</span>
+    </label>
+
+    {#if error}<p class="error">{error}</p>{/if}
+  </form>
+  {#snippet footer()}
+    <button type="button" class="btn" onclick={close}>Cancelar</button>
+    <button type="submit" form="new-inst" class="btn primary" disabled={!version || saving || loading}>
+      {saving ? "Creando…" : "Crear instancia"}
+    </button>
+  {/snippet}
+</Modal>
+
+<style>
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .field > span {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .loaders {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .loader {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    text-align: left;
+    background: var(--surface-2);
+    border: 1.5px solid transparent;
+    transition: border-color 0.15s;
+  }
+  .loader small {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .loader.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .check input {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+  }
+  .error {
+    margin: 0;
+    color: var(--danger);
+    font-size: 13px;
+  }
+</style>

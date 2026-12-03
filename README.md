@@ -1,0 +1,131 @@
+# 🇨🇷 TiquiLauncher
+
+**Launcher de Minecraft: Java Edition 100 % open source, ligero y hecho en Costa Rica.**
+**A 100% open-source, lightweight Minecraft: Java Edition launcher made in Costa Rica.**
+
+[Español](#español) · [English](#english)
+
+---
+
+## Español
+
+TiquiLauncher es un launcher de Minecraft: Java Edition **100 % de código abierto**, con una interfaz moderna inspirada en Costa Rica ("Tiquicia") e integración directa con **Modrinth** para descargar mods, modpacks, resource packs, shaders y data packs con un clic.
+
+### 🔒 Solo cuentas premium
+
+TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el launcher, crear instancias e instalar mods sin iniciar sesión, pero **para jugar es obligatorio iniciar sesión con una cuenta de Microsoft que tenga Minecraft: Java Edition comprado** (o Game Pass). **No existe modo sin cuenta ("offline")**, ni siquiera en desarrollo, porque este proyecto **no promueve la piratería**.
+
+- Inicio de sesión oficial de Microsoft (código de dispositivo): nunca vemos tu contraseña.
+- Se verifica que la cuenta tenga el juego antes de dejarte jugar.
+- La sesión se guarda cifrada en el almacén seguro del sistema (Administrador de credenciales de Windows).
+
+### ✨ Funciones
+
+| | |
+|---|---|
+| 🎮 **Jugar** | Descarga y verifica (SHA1) el juego, librerías, recursos y el Java correcto de los servidores oficiales de Mojang. |
+| 🧩 **Motores de mods** | **Fabric** y **Quilt** listos. **Forge y NeoForge: próximamente.** |
+| 🔎 **Modrinth integrado** | Busca e instala mods (con sus dependencias), modpacks (`.mrpack`), resource packs, shaders y data packs. Solo muestra lo compatible con tu instancia. |
+| 📦 **Instancias** | Cada instancia tiene sus propios mundos, mods y ajustes. Activa, desactiva o borra mods. |
+| 👕 **Skins y capas** | Vista 3D de tu skin, sube skins nuevas (clásica o delgada), cambia de capa y guarda tus skins en una biblioteca. |
+| 🎨 **4 temas ticos** | Bosque Nuboso, Carreta de Sarchí, Tricolor (modo claro) y Arenal al atardecer. |
+| ⚡ **Ligero** | Hecho con Tauri 2 (Rust) + Svelte 5: el ejecutable pesa pocos MB y usa ~40 MB de RAM. |
+
+### 🗺️ Hoja de ruta
+
+- [x] Lanzar Minecraft vanilla
+- [x] Inicio de sesión con Microsoft y verificación de compra
+- [x] Fabric y Quilt
+- [x] Modrinth: mods, modpacks, resource packs, shaders y data packs
+- [x] Skins y capas
+- [ ] Forge y NeoForge
+- [ ] CurseForge
+- [ ] Actualizaciones automáticas del launcher
+
+### 🛠️ Compilar
+
+Requisitos: [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) y, en Windows, Visual Studio Build Tools con "Desarrollo de escritorio con C++".
+
+```bash
+npm install
+npm run tauri dev     # modo desarrollo
+npm run tauri build   # instalador en src-tauri/target/release/bundle
+```
+
+> En Windows, si la carpeta del proyecto tiene una ruta muy larga, el enlazador puede fallar (LNK1104). Muévela a una ruta corta (por ejemplo `C:\dev\tiquilauncher`) o define `CARGO_TARGET_DIR` con una ruta corta.
+
+El inicio de sesión usa una app registrada en Azure. Si haces un fork, registra tu propia app y sigue [docs/AZURE.md](docs/AZURE.md).
+
+---
+
+## English
+
+TiquiLauncher is a **100% open-source** Minecraft: Java Edition launcher with a modern, Costa Rica–inspired interface ("Tiquicia" is a nickname for Costa Rica) and built-in **Modrinth** integration to install mods, modpacks, resource packs, shaders and data packs in one click.
+
+### 🔒 Premium accounts only
+
+TiquiLauncher **only allows playing with legitimate accounts**. You can open the launcher, create instances and install mods without signing in, but **playing requires signing in with a Microsoft account that owns Minecraft: Java Edition** (or Game Pass). **There is no offline mode**, not even in development builds, because this project **does not support piracy**.
+
+- Official Microsoft sign-in (device code flow): we never see your password.
+- Game ownership is verified before you can play.
+- Your session is stored encrypted in the operating system's secure credential store.
+
+### ✨ Features
+
+| | |
+|---|---|
+| 🎮 **Play** | Downloads and verifies (SHA1) the game, libraries, assets and the right Java runtime from Mojang's official servers. |
+| 🧩 **Mod loaders** | **Fabric** and **Quilt** supported. **Forge and NeoForge: coming soon.** |
+| 🔎 **Modrinth built in** | Search and install mods (with their dependencies), modpacks (`.mrpack`), resource packs, shaders and data packs. Only shows what is compatible with your instance. |
+| 📦 **Instances** | Each instance has its own worlds, mods and settings. Enable, disable or delete mods. |
+| 👕 **Skins & capes** | 3D skin preview, upload new skins (classic or slim), switch capes and keep a skin library. |
+| 🎨 **4 Costa Rican themes** | Cloud Forest, Sarchí Oxcart, Tricolor (light mode) and Arenal at Sunset. |
+| ⚡ **Lightweight** | Built with Tauri 2 (Rust) + Svelte 5: a few MB on disk and ~40 MB of RAM. |
+
+### 🗺️ Roadmap
+
+- [x] Launch vanilla Minecraft
+- [x] Microsoft sign-in and ownership check
+- [x] Fabric and Quilt
+- [x] Modrinth: mods, modpacks, resource packs, shaders and data packs
+- [x] Skins and capes
+- [ ] Forge and NeoForge
+- [ ] CurseForge
+- [ ] Launcher auto-updates
+
+### 🛠️ Build
+
+Requirements: [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) and, on Windows, Visual Studio Build Tools with "Desktop development with C++".
+
+```bash
+npm install
+npm run tauri dev     # development
+npm run tauri build   # installer in src-tauri/target/release/bundle
+```
+
+Sign-in uses an app registered in Azure. If you fork the project, register your own app and follow [docs/AZURE.md](docs/AZURE.md).
+
+---
+
+## 📁 Estructura / Structure
+
+```
+src/                       Interfaz / UI (Svelte 5)
+src-tauri/src/
+  auth.rs                  Microsoft → Xbox → Minecraft (premium)
+  launch.rs                Prepara y lanza el juego / prepares and launches the game
+  loader.rs                Fabric y Quilt
+  modrinth.rs              Mods, modpacks, resource packs, shaders, data packs
+  skins.rs                 Skins y capas / skins and capes
+  java.rs                  Java automático / automatic Java runtime
+  download.rs              Descargas en paralelo con SHA1 / parallel SHA1-verified downloads
+```
+
+## 📄 Licencia / License
+
+[MIT](LICENSE)
+
+---
+
+**NO ES UN PRODUCTO OFICIAL DE MINECRAFT. NO ESTÁ APROBADO POR MOJANG NI MICROSOFT, NI ASOCIADO CON ELLOS.**
+**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**

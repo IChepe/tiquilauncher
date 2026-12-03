@@ -1,0 +1,388 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { open } from "@tauri-apps/plugin-dialog";
+  import { app } from "$lib/state.svelte";
+  import { api, type LibrarySkin, type SkinProfile } from "$lib/api";
+  import Icon from "./Icon.svelte";
+  import Modal from "./Modal.svelte";
+  import SkinThumb from "./SkinThumb.svelte";
+  import SkinViewer from "./SkinViewer.svelte";
+
+  let profile = $state<SkinProfile | null>(null);
+  let library = $state<LibrarySkin[]>([]);
+  let loading = $state(true);
+  let working = $state(false);
+  let error = $state<string | null>(null);
+
+  // Subida de una skin nueva
+  let upload = $state<{ path: string; dataUrl: string; variant: "classic" | "slim"; name: string; save: boolean } | null>(null);
+
+  const activeCape = $derived(profile?.capes.find((c) => c.active) ?? null);
+
+  async function load() {
+    loading = true;
+    error = null;
+    try {
+      [profile, library] = await Promise.all([api.skinProfile(), api.skinLibrary()]);
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  onMount(() => {
+    if (app.account) load();
+    else loading = false;
+  });
+
+  async function run(task: () => Promise<SkinProfile>, ok: string) {
+    working = true;
+    try {
+      profile = await task();
+      app.notify("ok", ok);
+    } catch (e) {
+      app.notify("error", String(e));
+    } finally {
+      working = false;
+    }
+  }
+
+  async function pickFile() {
+    const path = await open({ multiple: false, filters: [{ name: "Skin de Minecraft", extensions: ["png"] }] });
+    if (typeof path !== "string") return;
+    try {
+      const dataUrl = await api.skinReadFile(path);
+      const file = path.split(/[\\/]/).pop()?.replace(/\.png$/i, "") ?? "Mi skin";
+      upload = { path, dataUrl, variant: "classic", name: file, save: true };
+    } catch (e) {
+      app.notify("error", String(e));
+    }
+  }
+
+  async function applyUpload() {
+    if (!upload) return;
+    const u = upload;
+    upload = null;
+    await run(() => api.skinUpload(u.path, u.variant, u.save ? u.name : null), "¡Skin cambiada! Se verá en tu próxima partida.");
+    if (u.save) library = await api.skinLibrary();
+  }
+
+  async function removeFromLibrary(id: string) {
+    try {
+      await api.skinLibraryDelete(id);
+      library = library.filter((s) => s.id !== id);
+    } catch (e) {
+      app.notify("error", String(e));
+    }
+  }
+</script>
+
+{#if !app.account}
+  <div class="card empty">
+    <Icon name="shirt" size={34} />
+    <strong>Inicia sesión para cambiar tu skin</strong>
+    <span>Las skins y capas son de tu cuenta de Minecraft.</span>
+    <button class="btn primary" onclick={() => (app.showLogin = true)}>Iniciar sesión con Microsoft</button>
+  </div>
+{:else if loading}
+  <div class="empty"><span class="spinner"></span></div>
+{:else if error}
+  <div class="card empty">
+    <strong>No se pudo cargar tu perfil</strong>
+    <span>{error}</span>
+    <button class="btn" onclick={load}><Icon name="refresh" size={16} /> Reintentar</button>
+  </div>
+{:else if profile}
+  <section class="skins">
+    <div class="stage card">
+      <div class="glow" aria-hidden="true"></div>
+      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={activeCape?.dataUrl ?? null} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
+      <div class="nameplate">
+        <strong>{profile.name}</strong>
+        <small>Modelo {profile.skin?.variant === "slim" ? "delgado (Alex)" : "clásico (Steve)"}</small>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card block">
+        <h2>Tu skin</h2>
+        <p class="muted">Sube un PNG de 64×64. Puedes descargar skins de sitios como NameMC o The Skindex.</p>
+        <div class="row">
+          <button class="btn primary" disabled={working} onclick={pickFile}><Icon name="upload" size={16} /> Subir skin…</button>
+          <button class="btn" disabled={working} onclick={() => run(api.skinReset, "Skin restablecida.")}><Icon name="refresh" size={16} /> Restablecer</button>
+          {#if working}<span class="spinner"></span>{/if}
+        </div>
+      </div>
+
+      <div class="card block">
+        <h2>Capas</h2>
+        {#if !profile.capes.length}
+          <p class="muted">Tu cuenta no tiene capas. Se consiguen en eventos de Minecraft (como el Minecraft Live).</p>
+        {:else}
+          <div class="capes">
+            <button class="cape" class:on={!activeCape} disabled={working} onclick={() => run(() => api.capeSet(null), "Capa oculta.")}>
+              <div class="cape-img none"><Icon name="x" size={18} /></div>
+              <span>Sin capa</span>
+            </button>
+            {#each profile.capes as c (c.id)}
+              <button class="cape" class:on={c.active} disabled={working} onclick={() => run(() => api.capeSet(c.id), `Capa "${c.alias}" puesta.`)}>
+                <div class="cape-img" style:background-image="url({c.dataUrl})"></div>
+                <span>{c.alias}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      <div class="card block">
+        <h2>Mi biblioteca</h2>
+        {#if !library.length}
+          <p class="muted">Las skins que subas se guardan aquí para cambiar entre ellas con un clic.</p>
+        {:else}
+          <div class="library">
+            {#each library as s (s.id)}
+              <div class="lib-item">
+                <button class="lib-thumb" title="Usar {s.name}" disabled={working} onclick={() => run(() => api.skinUseLibrary(s.id), `Ahora usas "${s.name}".`)}>
+                  <SkinThumb src={s.dataUrl} size={72} />
+                </button>
+                <span title={s.name}>{s.name}</span>
+                <button class="del" title="Quitar de la biblioteca" onclick={() => removeFromLibrary(s.id)}><Icon name="x" size={12} /></button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </div>
+  </section>
+{/if}
+
+{#if upload}
+  <Modal title="Nueva skin" onclose={() => (upload = null)} width={560}>
+    <div class="upload">
+      <div class="preview">
+        <SkinViewer skin={upload.dataUrl} model={upload.variant} width={200} height={280} />
+      </div>
+      <div class="upload-form">
+        <div class="field">
+          <span>Modelo de brazos</span>
+          <div class="tabs">
+            <button class:active={upload.variant === "classic"} onclick={() => upload && (upload.variant = "classic")}>Clásico (Steve)</button>
+            <button class:active={upload.variant === "slim"} onclick={() => upload && (upload.variant = "slim")}>Delgado (Alex)</button>
+          </div>
+        </div>
+        <label class="check">
+          <input type="checkbox" bind:checked={upload.save} />
+          <span>Guardar en mi biblioteca</span>
+        </label>
+        {#if upload.save}
+          <label class="field">
+            <span>Nombre</span>
+            <input bind:value={upload.name} maxlength="32" />
+          </label>
+        {/if}
+      </div>
+    </div>
+    {#snippet footer()}
+      <button class="btn" onclick={() => (upload = null)}>Cancelar</button>
+      <button class="btn primary" onclick={applyUpload}>Aplicar skin</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+<style>
+  .skins {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .stage {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 0 20px;
+  }
+  .glow {
+    position: absolute;
+    width: 300px;
+    height: 300px;
+    top: 60px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--accent-soft), transparent 70%);
+    filter: blur(10px);
+  }
+  .stage :global(canvas) {
+    position: relative;
+  }
+  .nameplate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .nameplate strong {
+    font-size: 18px;
+  }
+  .nameplate small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .block {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .block p {
+    margin: 0;
+    font-size: 13px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .capes {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cape {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 84px;
+    padding: 8px;
+    border-radius: 12px;
+    border: 1.5px solid transparent;
+    background: var(--surface-2);
+    font-size: 11px;
+  }
+  .cape.on {
+    border-color: var(--accent);
+  }
+  .cape span {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* La capa frontal ocupa (1,1)-(11,17) de una textura de 64×32: se recorta con background. */
+  .cape-img {
+    width: 40px;
+    height: 64px;
+    border-radius: 4px;
+    image-rendering: pixelated;
+    background-size: 256px 128px;
+    background-position: -4px -4px;
+  }
+  .cape-img.none {
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    background: var(--surface-3);
+  }
+  .library {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 10px;
+  }
+  .lib-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .lib-item span {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lib-thumb {
+    width: 96px;
+    height: 96px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1.5px solid transparent;
+    transition: border-color 0.15s;
+  }
+  .lib-thumb:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  .lib-thumb :global(canvas) {
+    image-rendering: pixelated;
+  }
+  .del {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+    color: var(--muted);
+    background: var(--surface);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .lib-item:hover .del {
+    opacity: 1;
+  }
+  .del:hover {
+    color: var(--danger);
+  }
+  .upload {
+    display: flex;
+    gap: 20px;
+  }
+  .preview {
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+  .upload-form {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .field > span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .check input {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+  }
+</style>

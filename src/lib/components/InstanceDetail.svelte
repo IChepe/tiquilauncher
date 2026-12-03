@@ -1,0 +1,223 @@
+<script lang="ts">
+  import { app } from "$lib/state.svelte";
+  import { api, loaderName, type ContentItem, type ContentKind } from "$lib/api";
+  import Icon from "./Icon.svelte";
+  import InstanceIcon from "./InstanceIcon.svelte";
+  import PlayButton from "./PlayButton.svelte";
+
+  const inst = $derived(app.detail);
+  const tabs: { kind: ContentKind; label: string }[] = [
+    { kind: "mod", label: "Mods" },
+    { kind: "resourcepack", label: "Resource packs" },
+    { kind: "shader", label: "Shaders" },
+  ];
+  let tab = $state<ContentKind>("mod");
+  let items = $state<ContentItem[]>([]);
+  let loading = $state(false);
+  let confirmDelete = $state(false);
+  let filter = $state("");
+
+  const visible = $derived(items.filter((i) => i.title.toLowerCase().includes(filter.toLowerCase())));
+
+  async function load() {
+    if (!inst) return;
+    loading = true;
+    try {
+      items = await api.listContent(inst.id, tab);
+    } catch (e) {
+      app.notify("error", String(e));
+    } finally {
+      loading = false;
+    }
+  }
+
+  $effect(() => {
+    inst?.id;
+    tab;
+    // recargar cuando termina una instalación
+    app.installedIds[inst?.id ?? ""];
+    load();
+  });
+
+  async function toggle(item: ContentItem) {
+    if (!inst) return;
+    try {
+      await api.toggleContent(inst.id, tab, item.file, !item.enabled);
+      item.enabled = !item.enabled;
+    } catch (e) {
+      app.notify("error", String(e));
+    }
+  }
+
+  async function remove(item: ContentItem) {
+    if (!inst) return;
+    try {
+      await api.deleteContent(inst.id, tab, item.file);
+      items = items.filter((i) => i !== item);
+      app.loadInstalled(inst.id);
+    } catch (e) {
+      app.notify("error", String(e));
+    }
+  }
+</script>
+
+{#if inst}
+  <section>
+    <button class="back" onclick={() => (app.view = "instances")}><Icon name="back" size={16} /> Instancias</button>
+
+    <header class="head card">
+      <InstanceIcon name={inst.name} url={inst.iconUrl} index={inst.accent} size={72} />
+      <div class="info">
+        <h1 class="h1">{inst.name}</h1>
+        <div class="tags">
+          <span class="tag">Minecraft {inst.version}</span>
+          <span class="tag" class:loader={inst.loader !== "vanilla"}>{loaderName(inst.loader)} {inst.loaderVersion ?? ""}</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn icon" title="Abrir carpeta" onclick={() => app.openFolder(inst.id)}><Icon name="folder" /></button>
+        {#if confirmDelete}
+          <button class="btn danger" onclick={() => app.remove(inst.id)}>¿Borrar todo?</button>
+        {:else}
+          <button class="btn icon danger" title="Eliminar instancia" onclick={() => (confirmDelete = true)}><Icon name="trash" /></button>
+        {/if}
+        <PlayButton instance={inst} big />
+      </div>
+    </header>
+
+    <div class="bar">
+      <div class="tabs">
+        {#each tabs as t}
+          <button class:active={tab === t.kind} onclick={() => (tab = t.kind)}>{t.label}</button>
+        {/each}
+      </div>
+      <input class="filter" placeholder="Filtrar…" bind:value={filter} />
+      <span class="spacer"></span>
+      <button class="btn primary" onclick={() => app.browse(tab, inst.id)}><Icon name="plus" size={16} /> Agregar {tabs.find((t) => t.kind === tab)?.label.toLowerCase()}</button>
+    </div>
+
+    {#if tab === "mod" && inst.loader === "vanilla"}
+      <div class="card empty">
+        <Icon name="cube" size={30} />
+        <strong>Esta instancia es Vanilla</strong>
+        <span>Para usar mods crea una instancia con Fabric o Quilt.</span>
+        <button class="btn primary" onclick={() => (app.showNewInstance = true)}>Nueva instancia con Fabric</button>
+      </div>
+    {:else if loading && !items.length}
+      <div class="empty"><span class="spinner"></span></div>
+    {:else if !visible.length}
+      <div class="card empty">
+        <Icon name="compass" size={30} />
+        <strong>{filter ? "Nada coincide con el filtro" : "Todavía no hay nada aquí"}</strong>
+        {#if !filter}<button class="btn soft" onclick={() => app.browse(tab, inst.id)}>Buscar en Modrinth</button>{/if}
+      </div>
+    {:else}
+      <div class="list card">
+        {#each visible as item (item.file)}
+          <div class="row" class:off={!item.enabled}>
+            <InstanceIcon name={item.title} url={item.iconUrl} index={item.title.length} size={38} />
+            <div class="row-info">
+              <strong>{item.title}</strong>
+              <small>{item.file}</small>
+            </div>
+            <button class="switch" class:on={item.enabled} title={item.enabled ? "Desactivar" : "Activar"} aria-label="Activar o desactivar" onclick={() => toggle(item)}></button>
+            <button class="btn icon danger" title="Eliminar" onclick={() => remove(item)}><Icon name="trash" size={16} /></button>
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </section>
+{/if}
+
+<style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+  .back:hover {
+    color: var(--text);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tags {
+    display: flex;
+    gap: 6px;
+  }
+  .tag {
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .tag.loader {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .filter {
+    width: 200px;
+    padding: 8px 12px;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .list {
+    overflow: hidden;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .row:last-child {
+    border-bottom: 0;
+  }
+  .row.off {
+    opacity: 0.55;
+  }
+  .row-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .row-info strong {
+    font-size: 14px;
+  }
+  .row-info small {
+    color: var(--faint);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
