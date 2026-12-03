@@ -1,6 +1,9 @@
 <script lang="ts">
   // Fuentes incluidas en la app (no se descargan de internet).
   import "@fontsource/outfit/400.css";
+  import "@fontsource/outfit/500.css";
+  import "@fontsource/bricolage-grotesque/500.css";
+  import "@fontsource/plus-jakarta-sans/500.css";
   import "@fontsource/outfit/600.css";
   import "@fontsource/outfit/700.css";
   import "@fontsource/outfit/800.css";

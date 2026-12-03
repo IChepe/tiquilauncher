@@ -9,20 +9,22 @@
     size = 48,
   }: { name: string; index?: number; url?: string | null; size?: number } = $props();
   let broken = $state(false);
+  // Radio como en el Figma: 48→12, 56→14 (un 25 %).
+  const radius = $derived(Math.round(size * 0.25));
 </script>
 
 {#if url && !broken}
-  <img class="icon" src={url} alt="" style:width="{size}px" style:height="{size}px" style:border-radius="{size * 0.25}px" onerror={() => (broken = true)} />
+  <img class="icon" src={url} alt="" style:width="{size}px" style:height="{size}px" style:border-radius="{radius}px" onerror={() => (broken = true)} />
 {:else}
   <div
     class="icon block"
     style:width="{size}px"
     style:height="{size}px"
-    style:border-radius="{size * 0.25}px"
-    style:font-size="{size * 0.42}px"
+    style:border-radius="{radius}px"
+    style:font-size="{Math.round(size * 0.41)}px"
     style:background={iconGradient(app.settings.theme, index)}
   >
-    {name.trim().slice(0, 1).toUpperCase() || "?"}
+    <span>{name.trim().slice(0, 1).toUpperCase() || "?"}</span>
   </div>
 {/if}
 
@@ -35,8 +37,11 @@
   .block {
     display: grid;
     place-items: center;
-    color: rgba(255, 255, 255, 0.93);
     font-weight: 800;
-    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.2);
+    line-height: 1;
+  }
+  .block span {
+    color: #fff;
+    opacity: var(--icon-opacity);
   }
 </style>

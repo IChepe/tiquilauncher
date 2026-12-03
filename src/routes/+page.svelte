@@ -46,13 +46,7 @@
           </div>
         {/key}
       </main>
-      {#if app.consoleOpen}
-        <Console />
-      {:else}
-        <button class="console-toggle" onclick={() => (app.consoleOpen = true)}>
-          <Icon name="terminal" size={14} /> Consola
-        </button>
-      {/if}
+      {#if app.consoleOpen}<Console />{/if}
     </div>
   </div>
 {/if}
@@ -82,34 +76,17 @@
     flex-direction: column;
     min-width: 0;
   }
+  /* Contenido del Figma: padding 26 / 28. */
   main {
     flex: 1;
     overflow: auto;
-    padding: 24px 28px 28px;
+    padding: 26px 28px;
   }
   .view {
     animation: enter 0.22s ease;
   }
   @keyframes enter {
     from { opacity: 0; transform: translateY(6px); }
-  }
-  .console-toggle {
-    position: absolute;
-    right: 18px;
-    bottom: 14px;
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    padding: 7px 12px;
-    border-radius: 999px;
-    font-size: 12px;
-    color: var(--muted);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    z-index: 5;
-  }
-  .console-toggle:hover {
-    color: var(--text);
   }
   .toast {
     position: fixed;

@@ -57,9 +57,9 @@
     padding: 0 20px;
     border-radius: 12px;
     font-weight: 800;
-    color: var(--on-accent);
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    box-shadow: 0 8px 24px -10px var(--accent);
+    color: var(--play-ink);
+    background: linear-gradient(135deg, var(--play-a), var(--play-b));
+    box-shadow: var(--play-shadow);
     transition: transform 0.1s, filter 0.15s;
   }
   .play:hover:not(:disabled) {
@@ -68,11 +68,13 @@
   .play:active:not(:disabled) {
     transform: scale(0.97);
   }
+  /* Botón JUGAR del Figma: padding 14 / 28 / 14 / 26, ícono 18, texto 16 ExtraBold con 6 % de espaciado. */
   .play.big {
-    min-width: 168px;
-    height: 50px;
-    padding: 0 28px;
+    min-width: 0;
+    height: auto;
+    padding: 14px 28px 14px 26px;
     font-size: 16px;
+    line-height: 20px;
   }
   .big .word {
     text-transform: uppercase;
@@ -129,7 +131,7 @@
     place-items: center;
     border-radius: 10px;
     color: var(--accent);
-    background: var(--accent-soft);
+    background: var(--nav-active);
     flex-shrink: 0;
     transition: transform 0.1s;
   }

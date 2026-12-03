@@ -27,10 +27,14 @@
     <input bind:value={q} placeholder="Buscar mods, modpacks y data packs…" />
   </form>
   <div class="drag" data-tauri-drag-region></div>
+  <button class="console" class:on={app.consoleOpen} title="Consola del juego" onclick={() => (app.consoleOpen = !app.consoleOpen)}>
+    <Icon name="terminal" size={16} />
+  </button>
   <WindowControls />
 </header>
 
 <style>
+  /* Medidas del Figma: alto 56, padding izquierdo 24, separación 16. */
   .top {
     height: 56px;
     flex-shrink: 0;
@@ -38,12 +42,12 @@
     align-items: center;
     gap: 16px;
     padding-left: 24px;
+    background: var(--topbar-bg);
     border-bottom: 1px solid var(--border);
   }
   .title {
-    font-weight: 700;
+    font-weight: var(--strong-weight);
     font-size: 15px;
-    min-width: 80px;
   }
   .search {
     display: flex;
@@ -53,8 +57,8 @@
     padding: 0 14px;
     border-radius: 10px;
     color: var(--muted);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    background: var(--search-bg);
+    border: 1px solid var(--search-border);
   }
   .search:focus-within {
     border-color: var(--accent);
@@ -62,12 +66,30 @@
   .search input {
     flex: 1;
     border: 0;
+    border-radius: 0;
     padding: 9px 0;
     background: transparent;
     font-size: 13px;
   }
+  .search input::placeholder {
+    color: var(--muted);
+  }
   .drag {
     flex: 1;
     align-self: stretch;
+  }
+  .console {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--muted);
+    margin-right: 6px;
+  }
+  .console:hover,
+  .console.on {
+    color: var(--text);
+    background: var(--nav-active);
   }
 </style>

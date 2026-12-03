@@ -1,11 +1,11 @@
 <script lang="ts">
   import { app } from "$lib/state.svelte";
-  import { api, loaderName, type ProjectHit } from "$lib/api";
+  import { api, formatCount, loaderName, type ProjectHit } from "$lib/api";
   import HeroArt from "./HeroArt.svelte";
   import Icon from "./Icon.svelte";
   import InstanceIcon from "./InstanceIcon.svelte";
   import PlayButton from "./PlayButton.svelte";
-  import ProjectCard from "./ProjectCard.svelte";
+  import FrogMark from "./FrogMark.svelte";
 
   const sel = $derived(app.selected);
   const row = $derived(app.instances.slice(0, 4));
@@ -13,16 +13,31 @@
   const featuredKind = $derived(sel && sel.loader !== "vanilla" ? "mod" : "modpack");
 
   function ago(ms?: number | null) {
-    if (!ms) return "todavía no la has jugado";
+    if (!ms) return "todavía sin jugar";
     const min = Math.round((Date.now() - ms) / 60000);
     if (min < 1) return "hace un momento";
     if (min < 60) return `hace ${min} min`;
     const h = Math.round(min / 60);
-    if (h < 24) return `hace ${h} h`;
-    return `hace ${Math.round(h / 24)} días`;
+    if (h < 24) return `hace ${h} ${h === 1 ? "hora" : "horas"}`;
+    const d = Math.round(h / 24);
+    return `hace ${d} ${d === 1 ? "día" : "días"}`;
   }
 
-  // Lo más descargado en Modrinth para la instancia elegida.
+  let modCount = $state<number | null>(null);
+  $effect(() => {
+    const s = sel;
+    modCount = null;
+    if (s && s.loader !== "vanilla") api.listContent(s.id, "mod").then((m) => (modCount = m.length)).catch(() => {});
+  });
+  const chip = $derived.by(() => {
+    if (!sel) return "";
+    const parts = [sel.loader === "vanilla" ? "Vanilla" : `${loaderName(sel.loader)} ${(sel.loaderVersion ?? "").split(".").slice(0, 2).join(".")}`.trim()];
+    if (modCount !== null) parts.push(`${modCount} mods`);
+    else parts.push(sel.version);
+    parts.push(`${Math.round(app.settings.ramMb / 1024)} GB RAM`);
+    return parts.join(" · ");
+  });
+
   $effect(() => {
     const kind = featuredKind;
     const version = sel?.version ?? null;
@@ -31,53 +46,54 @@
       .search("", kind, kind === "mod" ? version : null, kind === "mod" ? loader : null, "downloads", 0)
       .then((r) => (featured = r.hits.slice(0, 3)))
       .catch(() => (featured = []));
-    if (sel) app.loadInstalled(sel.id);
   });
 </script>
 
 <section class="home">
+  <!-- Destacado: 1160 × 280, radio 20, texto en (40, 40) -->
   <div class="hero">
     <HeroArt theme={app.settings.theme} />
-    <div class="hero-content">
-      <p class="eyebrow">{app.theme.eyebrow}</p>
+    <div class="text">
+      <p class="eyebrow">{app.theme.eyebrow}<FrogMark size={19} /></p>
       <h1>{app.theme.greeting(app.playerName)}</h1>
       {#if sel}
         <p class="sub">Última partida: {sel.name} · {sel.version} {loaderName(sel.loader)} · {ago(sel.lastPlayed)}</p>
+        <div class="gap"></div>
         <div class="actions">
           <PlayButton instance={sel} big />
-          <button class="btn glass" onclick={() => (app.view = "instances")}>Mis instancias</button>
+          <button class="secondary" onclick={() => (app.view = "instances")}>Mis instancias</button>
         </div>
       {:else}
         <p class="sub">Crea tu primera instancia o instala un modpack para empezar.</p>
+        <div class="gap"></div>
         <div class="actions">
-          <button class="btn primary big" onclick={() => (app.showNewInstance = true)}><Icon name="plus" /> Nueva instancia</button>
-          <button class="btn glass" onclick={() => app.browse("modpack", null)}>Ver modpacks</button>
+          <button class="primary" onclick={() => (app.showNewInstance = true)}><Icon name="plus" size={18} /> NUEVA INSTANCIA</button>
+          <button class="secondary" onclick={() => app.browse("modpack", null)}>Ver modpacks</button>
         </div>
       {/if}
     </div>
     {#if sel}
-      <span class="hero-chip">{loaderName(sel.loader)}{sel.loaderVersion ? ` ${sel.loaderVersion}` : ""} · {Math.round(app.settings.ramMb / 1024)} GB RAM</span>
+      <span class="chip">{chip}</span>
     {/if}
   </div>
 
   {#if row.length}
-    <div class="section-head">
+    <div class="head">
       <h2>Tus instancias</h2>
       <button class="link" onclick={() => (app.view = "instances")}>Ver todas</button>
     </div>
-    <div class="inst-row">
+    <div class="row">
       {#each row as inst (inst.id)}
         <div
-          class="card inst"
-          class:selected={sel?.id === inst.id}
+          class="inst"
           role="button"
           tabindex="0"
           onclick={() => (app.selectedId = inst.id)}
           ondblclick={() => app.openInstance(inst.id)}
           onkeydown={(e) => e.key === "Enter" && (app.selectedId = inst.id)}
         >
-          <InstanceIcon name={inst.name} url={inst.iconUrl} index={inst.accent} size={46} />
-          <div class="inst-info">
+          <InstanceIcon name={inst.name} url={inst.iconUrl} index={inst.accent} size={48} />
+          <div class="info">
             <strong>{inst.name}</strong>
             <small>{inst.version} · {loaderName(inst.loader)}</small>
           </div>
@@ -88,13 +104,21 @@
   {/if}
 
   {#if featured.length}
-    <div class="section-head">
-      <h2>{featuredKind === "mod" ? `Populares para ${sel?.name}` : "Modpacks populares en Modrinth"}</h2>
+    <div class="head">
+      <h2>Descubrir en Modrinth</h2>
       <button class="link" onclick={() => app.browse(featuredKind, sel?.id ?? null)}>Explorar todo</button>
     </div>
-    <div class="featured">
+    <div class="row mods">
       {#each featured as hit, i (hit.project_id)}
-        <ProjectCard {hit} kind={featuredKind} target={sel} index={i + 1} />
+        <button class="mod" onclick={() => app.browse(featuredKind, sel?.id ?? null, hit.title)}>
+          <InstanceIcon name={hit.title} url={hit.icon_url} index={i + 1} size={56} />
+          <div class="mod-info">
+            <strong>{hit.title}</strong>
+            <small>por {hit.author}</small>
+            <p>{hit.description}</p>
+            <span class="dl"><Icon name="download" size={12} /> {formatCount(hit.downloads)}</span>
+          </div>
+        </button>
       {/each}
     </div>
   {/if}
@@ -104,139 +128,208 @@
   .home {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 20px;
   }
+
+  /* ---------- Destacado ---------- */
   .hero {
     position: relative;
     height: 280px;
     flex-shrink: 0;
     border-radius: 20px;
     overflow: hidden;
+  }
+  .text {
+    position: absolute;
+    left: 40px;
+    top: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  /* "Sello · Rana tica" del Figma: 19×19, a 10 px del texto, centrado. */
+  .eyebrow {
     display: flex;
     align-items: center;
-  }
-  .hero-content {
-    position: relative;
-    padding: 0 40px;
-  }
-  .eyebrow {
-    margin: 0 0 6px;
-    color: var(--hero-eyebrow);
+    gap: 10px;
+    height: 15px;
+    margin: 0;
     font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
+    line-height: 15px;
+    font-weight: var(--eyebrow-weight);
+    letter-spacing: 0.12em;
+    color: var(--hero-eyebrow);
   }
   h1 {
-    margin: 0 0 8px;
-    font-size: 42px;
+    margin: 0;
+    font-size: var(--greet-size);
+    line-height: 1.2;
     font-weight: 800;
-    letter-spacing: -0.025em;
-    line-height: 1.08;
+    letter-spacing: var(--greet-spacing);
     color: var(--hero-text);
   }
   .sub {
-    margin: 0 0 22px;
-    color: var(--hero-muted);
+    margin: 0;
     font-size: 15px;
+    line-height: 19px;
+    color: var(--hero-muted);
+  }
+  .gap {
+    height: 10px;
   }
   .actions {
     display: flex;
     gap: 10px;
-    align-items: center;
   }
-  .btn.glass {
-    height: 50px;
-    padding: 0 20px;
+  .secondary {
+    padding: 14px 20px;
     border-radius: 12px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
     color: var(--hero-text);
     background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    backdrop-filter: blur(6px);
+    border: 1px solid var(--glass-stroke);
   }
-  .btn.glass:hover {
-    background: rgba(255, 255, 255, 0.18);
+  .secondary:hover {
+    background: rgba(255, 255, 255, 0.16);
   }
-  .btn.big {
-    height: 50px;
-    padding: 0 22px;
+  .primary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 28px 14px 26px;
     border-radius: 12px;
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--play-ink);
+    background: linear-gradient(135deg, var(--play-a), var(--play-b));
+    box-shadow: var(--play-shadow);
   }
-  .hero-chip {
+  .chip {
     position: absolute;
     right: 24px;
-    bottom: 20px;
+    top: var(--chip-top);
+    bottom: var(--chip-bottom);
     padding: 6px 12px;
     border-radius: 999px;
     font-size: 12px;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(6px);
+    line-height: 15px;
+    font-weight: var(--w-med);
+    color: var(--chip-ink);
+    background: var(--chip-bg);
   }
-  .section-head {
+
+  /* ---------- Encabezados de sección ---------- */
+  .head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 4px;
   }
   h2 {
     margin: 0;
     font-size: 17px;
+    line-height: 22px;
     font-weight: 700;
   }
   .link {
     color: var(--accent);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: var(--strong-weight);
   }
-  .inst-row {
+
+  /* ---------- Tarjetas (4 y 3 columnas, separación 14) ---------- */
+  /* A 1280×800 quedan 4 y 3 columnas como en el Figma; en ventanas más chicas se reacomodan. */
+  .row {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     gap: 14px;
   }
-  .inst {
+  .row.mods {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+  .inst,
+  .mod {
     display: flex;
-    align-items: center;
     gap: 12px;
     padding: 12px;
+    text-align: left;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--card-shadow);
     cursor: pointer;
-    transition: border-color 0.15s, transform 0.15s;
+    transition: border-color 0.15s;
   }
-  .inst:hover {
-    transform: translateY(-2px);
+  .inst {
+    align-items: center;
+  }
+  .inst:hover,
+  .mod:hover {
     border-color: var(--border-strong);
   }
-  .inst.selected {
-    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  }
-  .inst-info {
+  .info {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
-  .inst-info strong {
+  .info strong {
     font-size: 14px;
+    line-height: 18px;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .inst-info small {
-    color: var(--muted);
+  .info small,
+  .mod-info small {
     font-size: 12px;
+    line-height: 15px;
+    color: var(--muted);
   }
-  .featured {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .mod {
+    align-items: flex-start;
     gap: 14px;
+    padding: 14px;
   }
-  .featured :global(.project) {
-    flex-wrap: wrap;
+  .mod-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
-  .featured :global(.project .action) {
-    width: 100%;
+  .mod-info strong {
+    font-size: 15px;
+    line-height: 19px;
+    font-weight: 700;
   }
-  .featured :global(.project .action .btn) {
-    width: 100%;
+  .mod-info p {
+    margin: 0;
+    max-width: 250px;
+    font-size: 12px;
+    line-height: 15px;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .dl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: var(--w-med);
+    color: var(--muted);
+    background: var(--surface-2);
   }
 </style>

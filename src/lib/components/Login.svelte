@@ -5,6 +5,7 @@
   import HeroArt from "./HeroArt.svelte";
   import Icon from "./Icon.svelte";
   import WindowControls from "./WindowControls.svelte";
+  import FrogMark from "./FrogMark.svelte";
 
   let code = $state<DeviceCode | null>(null);
   let starting = $state(false);
@@ -63,7 +64,7 @@
   <div class="bg"><HeroArt theme={app.settings.theme} /></div>
   <div class="shade"></div>
   <header class="bar" data-tauri-drag-region>
-    <span class="brand" data-tauri-drag-region><span class="logo">T</span> TiquiLauncher</span>
+    <span class="brand" data-tauri-drag-region><span class="logo"><FrogMark size={18} /></span> TiquiLauncher</span>
     <span class="drag" data-tauri-drag-region></span>
     <button class="back" onclick={close}><Icon name="back" size={16} /> Volver al launcher</button>
     <WindowControls />
@@ -172,8 +173,7 @@
     place-items: center;
     border-radius: 8px;
     font-weight: 800;
-    color: var(--on-accent);
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    background: linear-gradient(135deg, var(--logo-a), var(--logo-b));
   }
   .panel {
     position: relative;

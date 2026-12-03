@@ -1,7 +1,17 @@
-# 🇨🇷 TiquiLauncher
+<p align="center"><img src="design/icon.png" width="128" alt="TiquiLauncher"></p>
 
-**Launcher de Minecraft: Java Edition 100 % open source, ligero y hecho en Costa Rica.**
-**A 100% open-source, lightweight Minecraft: Java Edition launcher made in Costa Rica.**
+<h1 align="center">🇨🇷 TiquiLauncher</h1>
+
+<p align="center">
+<b>Launcher de Minecraft: Java Edition 100 % open source, ligero y hecho en Costa Rica.</b><br>
+<b>A 100% open-source, lightweight Minecraft: Java Edition launcher made in Costa Rica.</b>
+</p>
+
+<p align="center"><img src="static/banners/bosque.webp" alt="Banner Monteverde"></p>
+
+<p align="center">
+⬇️ <a href="https://github.com/IChepe/tiquilauncher/releases/latest"><b>Descargar para Windows / Download for Windows</b></a>
+</p>
 
 [Español](#español) · [English](#english)
 
@@ -28,7 +38,7 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 | 🔎 **Modrinth integrado** | Busca e instala mods (con sus dependencias), modpacks (`.mrpack`), resource packs, shaders y data packs. Solo muestra lo compatible con tu instancia. |
 | 📦 **Instancias** | Cada instancia tiene sus propios mundos, mods y ajustes. Activa, desactiva o borra mods. |
 | 👕 **Skins y capas** | Vista 3D de tu skin, sube skins nuevas (clásica o delgada), cambia de capa y guarda tus skins en una biblioteca. |
-| 🎨 **4 temas ticos** | Bosque Nuboso, Carreta de Sarchí, Tricolor (modo claro) y Arenal al atardecer. |
+| 🎨 **4 temas ticos** | Bosque Nuboso, Carreta de Sarchí, Tricolor (modo claro) y Arenal al atardecer, con banners en pixel art. |
 | ⚡ **Ligero** | Hecho con Tauri 2 (Rust) + Svelte 5: el ejecutable pesa pocos MB y usa ~40 MB de RAM. |
 
 ### 🗺️ Hoja de ruta
@@ -79,7 +89,7 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 | 🔎 **Modrinth built in** | Search and install mods (with their dependencies), modpacks (`.mrpack`), resource packs, shaders and data packs. Only shows what is compatible with your instance. |
 | 📦 **Instances** | Each instance has its own worlds, mods and settings. Enable, disable or delete mods. |
 | 👕 **Skins & capes** | 3D skin preview, upload new skins (classic or slim), switch capes and keep a skin library. |
-| 🎨 **4 Costa Rican themes** | Cloud Forest, Sarchí Oxcart, Tricolor (light mode) and Arenal at Sunset. |
+| 🎨 **4 Costa Rican themes** | Cloud Forest, Sarchí Oxcart, Tricolor (light mode) and Arenal at Sunset, with pixel-art banners. |
 | ⚡ **Lightweight** | Built with Tauri 2 (Rust) + Svelte 5: a few MB on disk and ~40 MB of RAM. |
 
 ### 🗺️ Roadmap

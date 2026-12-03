@@ -13,13 +13,13 @@
     "windows": [
       {
         "title": "TiquiLauncher",
-        "width": 1180,
-        "height": 720,
+        "width": 1280,
+        "height": 800,
         "minWidth": 940,
         "minHeight": 600,
         "center": true,
         "decorations": false,
-        "backgroundColor": "#0a0c10"
+        "backgroundColor": "#0d1411"
       }
     ],
     "security": {
@@ -28,7 +28,21 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
+    "publisher": "TiquiLauncher",
+    "homepage": "https://github.com/IChepe/tiquilauncher",
+    "copyright": "© 2026 TiquiLauncher contributors · MIT",
+    "category": "Game",
+    "shortDescription": "Launcher de Minecraft hecho en Costa Rica",
+    "longDescription": "Launcher de Minecraft: Java Edition 100 % open source. Solo cuentas premium. Mods y modpacks de Modrinth con Fabric y Quilt.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Spanish", "English"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

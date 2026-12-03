@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, type View } from "$lib/state.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
+  import FrogMark from "./FrogMark.svelte";
 
   const items: { view: View; label: string; icon: IconName }[] = [
     { view: "home", label: "Inicio", icon: "home" },
@@ -16,7 +17,7 @@
 </script>
 
 <nav class="rail">
-  <div class="logo" title="TiquiLauncher">T</div>
+  <div class="logo" title="TiquiLauncher"><FrogMark size={28} /></div>
   <div class="gap"></div>
   {#each items as item (item.view)}
     <button class="nav" class:active={isActive(item.view)} title={item.label} onclick={() => (app.view = item.view)}>
@@ -79,8 +80,9 @@
     place-items: center;
     font-weight: 800;
     font-size: 20px;
-    color: var(--on-accent);
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    line-height: 1;
+    color: var(--logo-ink);
+    background: linear-gradient(135deg, var(--logo-a), var(--logo-b));
   }
   .gap {
     height: 10px;
@@ -100,21 +102,11 @@
   }
   .nav:hover {
     color: var(--text);
-    background: var(--surface-2);
+    background: var(--nav-active);
   }
   .nav.active {
     color: var(--accent);
-    background: var(--surface-2);
-  }
-  .nav.active::before {
-    content: "";
-    position: absolute;
-    left: -12px;
-    top: 10px;
-    bottom: 10px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--accent);
+    background: var(--nav-active);
   }
   .account-wrap {
     position: relative;
@@ -124,8 +116,9 @@
     height: 36px;
     border-radius: 10px;
     font-weight: 800;
+    font-size: 16px;
     color: #fff;
-    background: linear-gradient(135deg, var(--accent-2), var(--accent));
+    background: linear-gradient(135deg, var(--avatar-a), var(--avatar-b));
   }
   .avatar.guest {
     color: var(--muted);
