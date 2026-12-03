@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "TiquiLauncher",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.tiquilauncher.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -26,15 +26,25 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIxRDg3QTJGNzMzRjExQjUKUldTMUVUOXpMM3JZSVo2cFZIS2JJRmRvQURsOUdvUjBYWU0rOG02eFJ0SkV5bmxUOTZpNkR2a20K",
+      "endpoints": ["https://github.com/IChepe/tiquilauncher/releases/latest/download/latest.json"],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "publisher": "TiquiLauncher",
     "homepage": "https://github.com/IChepe/tiquilauncher",
     "copyright": "© 2026 TiquiLauncher contributors · MIT",
     "category": "Game",
     "shortDescription": "Launcher de Minecraft hecho en Costa Rica",
-    "longDescription": "Launcher de Minecraft: Java Edition 100 % open source. Solo cuentas premium. Mods y modpacks de Modrinth con Fabric y Quilt.",
+    "longDescription": "Launcher de Minecraft: Java Edition 100 % open source. Solo cuentas premium. Mods y modpacks de Modrinth y CurseForge con Fabric y Quilt.",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

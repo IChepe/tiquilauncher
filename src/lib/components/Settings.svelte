@@ -87,7 +87,10 @@
   </div>
 
   <div class="save">
-    <small class="muted">TiquiLauncher {app.info.version}</small>
+    <span class="version">
+      <small class="muted">TiquiLauncher {app.info.version}</small>
+      <button class="btn sm" onclick={() => app.checkUpdate(true)}><Icon name="refresh" size={13} /> Buscar actualizaciones</button>
+    </span>
     <button class="btn primary" onclick={save} disabled={saving}>Guardar cambios</button>
   </div>
 </section>
@@ -222,6 +225,11 @@
     accent-color: var(--accent);
     width: 16px;
     height: 16px;
+  }
+  .version {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
   .save {
     display: flex;

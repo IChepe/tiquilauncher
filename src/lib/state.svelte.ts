@@ -1,4 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
+import { check, type Update } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
 import {
   api,
   type Account,
@@ -89,6 +91,9 @@ class AppState {
     this.account = account;
     applyTheme(settings.theme);
     for (const id of running) this.running[id] = true;
+    // Busca actualizaciones al abrir (en segundo plano) y luego cada 6 horas.
+    this.checkUpdate();
+    setInterval(() => this.checkUpdate(), 6 * 60 * 60 * 1000);
   }
 
   async refresh() {
@@ -230,6 +235,55 @@ class AppState {
     } finally {
       this.installing[project] = false;
       delete this.progress[`install:${project}`];
+    }
+  }
+
+  // ---------- Actualizaciones del launcher ----------
+
+  update = $state<{ version: string; notes: string; status: "available" | "downloading" | "error"; pct: number | null } | null>(null);
+  updateDismissed = $state(false);
+  #pending: Update | null = null;
+
+  /** Revisa GitHub Releases. `manual` = el usuario tocó "Buscar actualizaciones". */
+  async checkUpdate(manual = false) {
+    try {
+      const u = await check();
+      if (u) {
+        this.#pending = u;
+        this.update = { version: u.version, notes: u.body ?? "", status: "available", pct: null };
+        this.updateDismissed = false;
+      } else if (manual) {
+        this.notify("ok", `Tienes la última versión (${this.info.version}). ¡Pura vida!`);
+      }
+    } catch (e) {
+      if (manual) this.notify("error", `No se pudo revisar si hay actualizaciones: ${e}`);
+    }
+  }
+
+  async installUpdate() {
+    const u = this.#pending;
+    if (!u || !this.update) return;
+    if (Object.values(this.running).some(Boolean)) {
+      this.notify("error", "Cierra el juego antes de actualizar el launcher.");
+      return;
+    }
+    this.update.status = "downloading";
+    this.update.pct = null;
+    let total = 0;
+    let got = 0;
+    try {
+      await u.downloadAndInstall((ev) => {
+        if (ev.event === "Started") total = ev.data.contentLength ?? 0;
+        else if (ev.event === "Progress") {
+          got += ev.data.chunkLength;
+          if (this.update && total) this.update.pct = Math.min(100, Math.round((got / total) * 100));
+        }
+      });
+      // En Windows el instalador cierra el launcher solo; en otros sistemas reiniciamos.
+      await relaunch();
+    } catch (e) {
+      if (this.update) this.update.status = "error";
+      this.notify("error", `No se pudo actualizar: ${e}`);
     }
   }
 

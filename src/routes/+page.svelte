@@ -14,6 +14,7 @@
   import NewInstanceModal from "$lib/components/NewInstanceModal.svelte";
   import WorldPicker from "$lib/components/WorldPicker.svelte";
   import ManualFiles from "$lib/components/ManualFiles.svelte";
+  import UpdateBanner from "$lib/components/UpdateBanner.svelte";
   import Icon from "$lib/components/Icon.svelte";
 
   let ready = $state(false);
@@ -56,6 +57,7 @@
 {#if app.showNewInstance}<NewInstanceModal />{/if}
 {#if app.worldPicker}<WorldPicker />{/if}
 {#if app.manualFiles}<ManualFiles />{/if}
+{#if app.update && !app.updateDismissed}<UpdateBanner />{/if}
 
 {#if app.toast}
   <div class="toast {app.toast.kind}" role="status">{app.toast.text}</div>
