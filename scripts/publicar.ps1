@@ -33,8 +33,11 @@ $env:Path += ";$env:USERPROFILE\.cargo\bin"
 npm run tauri build
 if ($LASTEXITCODE -ne 0) { throw "La compilación falló." }
 
-# Carpeta de compilación (respeta .cargo/config.toml o CARGO_TARGET_DIR)
-$target = (cargo metadata --format-version 1 --no-deps --manifest-path src-tauri\Cargo.toml | ConvertFrom-Json).target_directory
+# Carpeta de compilación (respeta src-tauri/.cargo/config.toml o CARGO_TARGET_DIR).
+# cargo solo lee ese config si se corre desde src-tauri.
+Push-Location src-tauri
+$target = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory
+Pop-Location
 $nsis = Join-Path $target "release\bundle\nsis"
 $setupName = "TiquiLauncher_${version}_x64-setup.exe"
 $setup = Join-Path $nsis $setupName
@@ -42,13 +45,16 @@ $sig = "$setup.sig"
 if (-not (Test-Path $setup) -or -not (Test-Path $sig)) { throw "No encuentro $setupName o su firma .sig" }
 
 $repo = (gh repo view --json nameWithOwner | ConvertFrom-Json).nameWithOwner
+# Se lee con [IO.File] (no Get-Content): en PowerShell 5.1 Get-Content agrega propiedades
+# ocultas que ConvertTo-Json mete en el JSON, y además no lee bien UTF-8 sin BOM.
+$utf8 = New-Object Text.UTF8Encoding $false
 $latest = [ordered]@{
-  version   = $version
-  notes     = (Get-Content $notesFile -Raw)
+  version   = [string]$version
+  notes     = [IO.File]::ReadAllText((Resolve-Path $notesFile), $utf8)
   pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   platforms = [ordered]@{
     "windows-x86_64" = [ordered]@{
-      signature = (Get-Content $sig -Raw).Trim()
+      signature = [IO.File]::ReadAllText($sig, $utf8).Trim()
       url       = "https://github.com/$repo/releases/download/$tag/$setupName"
     }
   }
