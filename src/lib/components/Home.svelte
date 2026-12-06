@@ -92,7 +92,7 @@
           ondblclick={() => app.openInstance(inst.id)}
           onkeydown={(e) => e.key === "Enter" && (app.selectedId = inst.id)}
         >
-          <InstanceIcon name={inst.name} url={inst.iconUrl} index={inst.accent} size={48} />
+          <InstanceIcon name={inst.name} url={inst.iconUrl} data={inst.iconData} index={inst.accent} size={48} />
           <div class="info">
             <strong>{inst.name}</strong>
             <small>{inst.version} · {loaderName(inst.loader)}</small>

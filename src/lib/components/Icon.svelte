@@ -2,7 +2,7 @@
   export type IconName =
     | "home" | "grid" | "compass" | "shirt" | "sliders" | "play" | "stop" | "folder" | "trash" | "plus"
     | "terminal" | "x" | "min" | "max" | "search" | "download" | "check" | "copy" | "external"
-    | "logout" | "upload" | "refresh" | "chevron" | "back" | "heart" | "cube";
+    | "logout" | "upload" | "refresh" | "chevron" | "back" | "heart" | "cube" | "pencil";
 </script>
 
 <script lang="ts">
@@ -62,6 +62,8 @@
     <path d="m15 6-6 6 6 6" />
   {:else if name === "heart"}
     <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+  {:else if name === "pencil"}
+    <path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" />
   {:else if name === "cube"}
     <path d="M12 2.5 3.5 7v10L12 21.5 20.5 17V7z" /><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10" />
   {/if}

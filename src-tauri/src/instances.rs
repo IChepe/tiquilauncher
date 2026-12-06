@@ -24,6 +24,9 @@ pub struct Instance {
     /// Ícono (por ejemplo, el de un modpack de Modrinth).
     #[serde(default)]
     pub icon_url: Option<String>,
+    /// Ícono elegido por el usuario (bloque, objeto, cabeza de mob o imagen propia), como PNG en data URL.
+    #[serde(default)]
+    pub icon_data: Option<String>,
 }
 
 fn vanilla() -> String {
@@ -141,6 +144,7 @@ pub fn create(
         accent: (created % 4) as u32,
         loader_version,
         icon_url,
+        icon_data: None,
     };
     save(root, &inst)?;
     Ok(inst)

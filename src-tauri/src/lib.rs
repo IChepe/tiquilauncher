@@ -8,12 +8,14 @@ mod loader;
 mod modrinth;
 mod mojang;
 mod skins;
+mod textures;
 
 use auth::{Account, AuthState, DeviceCode};
 use instances::{Instance, Settings};
 use launch::{LaunchAuth, Runner};
 use mojang::ManifestEntry;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
@@ -90,6 +92,42 @@ fn open_instance_folder(app: AppHandle, id: String) -> CmdResult<()> {
     app.opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
         .map_err(|e| e.to_string())
+}
+
+// ---------- Íconos de instancias ----------
+
+/// Texturas del juego (bloques, objetos, mobs) leídas del client.jar del jugador.
+#[tauri::command]
+async fn game_textures(app: AppHandle, paths: Vec<String>) -> CmdResult<HashMap<String, String>> {
+    if paths.len() > 400 {
+        return Err("Demasiadas texturas".into());
+    }
+    let root = root(&app)?;
+    let jar = textures::client_jar(&app, &root).await.map_err(err)?;
+    tauri::async_runtime::spawn_blocking(move || textures::read(&jar, &paths))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
+#[tauri::command]
+fn read_image_file(path: String) -> CmdResult<String> {
+    textures::read_image(&path).map_err(err)
+}
+
+/// Guarda el ícono de una instancia (PNG pequeño en data URL) o lo quita con None.
+#[tauri::command]
+fn set_instance_icon(app: AppHandle, id: String, data: Option<String>) -> CmdResult<Instance> {
+    if let Some(d) = &data {
+        if !d.starts_with("data:image/png;base64,") || d.len() > 300_000 {
+            return Err("Ícono inválido".into());
+        }
+    }
+    let root = root(&app)?;
+    let mut inst = instances::get(&root, &id).map_err(err)?;
+    inst.icon_data = data;
+    instances::save(&root, &inst).map_err(err)?;
+    Ok(inst)
 }
 
 #[tauri::command]
@@ -336,6 +374,9 @@ pub fn run() {
             create_instance,
             delete_instance,
             open_instance_folder,
+            game_textures,
+            read_image_file,
+            set_instance_icon,
             get_settings,
             save_settings,
             running_instances,

@@ -10,6 +10,8 @@ export type Instance = {
   loader: Loader;
   loaderVersion?: string | null;
   iconUrl?: string | null;
+  /** Ícono elegido (bloque, objeto, mob o imagen propia) como PNG. */
+  iconData?: string | null;
   created: number;
   lastPlayed?: number | null;
   accent: number;
@@ -73,6 +75,9 @@ export const api = {
     invoke<Instance>("create_instance", { name, version, loader }),
   deleteInstance: (id: string) => invoke<void>("delete_instance", { id }),
   openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
+  gameTextures: (paths: string[]) => invoke<Record<string, string>>("game_textures", { paths }),
+  readImageFile: (path: string) => invoke<string>("read_image_file", { path }),
+  setInstanceIcon: (id: string, data: string | null) => invoke<Instance>("set_instance_icon", { id, data }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   running: () => invoke<string[]>("running_instances"),

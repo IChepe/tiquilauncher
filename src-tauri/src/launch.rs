@@ -94,7 +94,7 @@ pub async fn load_manifest(root: &Path) -> Result<VersionManifest> {
     }
 }
 
-async fn load_version_json(root: &Path, id: &str) -> Result<VersionJson> {
+pub(crate) async fn load_version_json(root: &Path, id: &str) -> Result<VersionJson> {
     let path = root.join("versions").join(id).join(format!("{id}.json"));
     if let Ok(bytes) = tokio::fs::read(&path).await {
         if let Ok(v) = serde_json::from_slice::<VersionJson>(&bytes) {

@@ -4,6 +4,7 @@
   import Icon from "./Icon.svelte";
   import InstanceIcon from "./InstanceIcon.svelte";
   import PlayButton from "./PlayButton.svelte";
+  import IconPicker from "./IconPicker.svelte";
 
   const inst = $derived(app.detail);
   const tabs: { kind: ContentKind; label: string }[] = [
@@ -16,6 +17,7 @@
   let loading = $state(false);
   let confirmDelete = $state(false);
   let filter = $state("");
+  let pickIcon = $state(false);
 
   const visible = $derived(items.filter((i) => i.title.toLowerCase().includes(filter.toLowerCase())));
 
@@ -66,7 +68,10 @@
     <button class="back" onclick={() => (app.view = "instances")}><Icon name="back" size={16} /> Instancias</button>
 
     <header class="head card">
-      <InstanceIcon name={inst.name} url={inst.iconUrl} index={inst.accent} size={72} />
+      <button class="icon-btn" title="Cambiar ícono" onclick={() => (pickIcon = true)}>
+        <InstanceIcon name={inst.name} url={inst.iconUrl} data={inst.iconData} index={inst.accent} size={72} />
+        <span class="pencil"><Icon name="pencil" size={12} /></span>
+      </button>
       <div class="info">
         <h1 class="h1">{inst.name}</h1>
         <div class="tags">
@@ -127,6 +132,7 @@
       </div>
     {/if}
   </section>
+  {#if pickIcon}<IconPicker instance={inst} onclose={() => (pickIcon = false)} />{/if}
 {/if}
 
 <style>
@@ -147,6 +153,27 @@
     gap: 18px;
     padding: 20px;
     margin-bottom: 18px;
+  }
+  .icon-btn {
+    position: relative;
+    border-radius: 18px;
+    transition: transform 0.12s;
+  }
+  .icon-btn:hover {
+    transform: scale(1.04);
+  }
+  .pencil {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--on-accent);
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--surface);
   }
   .info {
     flex: 1;

@@ -22,7 +22,7 @@
     {#each app.instances as inst (inst.id)}
       <div class="card inst" role="button" tabindex="0" onclick={() => app.openInstance(inst.id)} onkeydown={(e) => e.key === "Enter" && app.openInstance(inst.id)}>
         <div class="top">
-          <InstanceIcon name={inst.name} url={inst.iconUrl} index={inst.accent} size={56} />
+          <InstanceIcon name={inst.name} url={inst.iconUrl} data={inst.iconData} index={inst.accent} size={56} />
           <div class="info">
             <strong>{inst.name}</strong>
             <div class="tags">
