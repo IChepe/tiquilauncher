@@ -60,8 +60,11 @@ pub async fn search(
     if let Some(gv) = game_version.filter(|s| !s.is_empty()) {
         facets.push(vec![format!("versions:{gv}")]);
     }
-    if let Some(l) = loader.filter(|l| !l.is_empty() && *l != "vanilla") {
-        if kind == "mod" || kind == "modpack" {
+    if kind == "modpack" {
+        // Solo modpacks que el launcher puede instalar (Fabric y Quilt).
+        facets.push(vec!["categories:fabric".into(), "categories:quilt".into()]);
+    } else if let Some(l) = loader.filter(|l| !l.is_empty() && *l != "vanilla") {
+        if kind == "mod" {
             // Los mods de Fabric también funcionan en Quilt.
             let mut any = vec![format!("categories:{l}")];
             if l == "quilt" {

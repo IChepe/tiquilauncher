@@ -1,8 +1,11 @@
 //! CurseForge: buscar e instalar mods, resource packs, shaders, data packs y modpacks.
 //!
-//! La API de CurseForge exige una API key. CurseForge no permite publicarla, así que
-//! NO está en el repositorio: se lee al compilar desde `src-tauri/curseforge.key`
-//! (archivo ignorado por git) o desde la variable de entorno TIQUI_CF_API_KEY.
+//! La API de CurseForge exige una API key, y CurseForge no permite publicarla.
+//! Por eso el launcher NO la lleva: habla con un servidor intermediario en Cloudflare
+//! (ver cloudflare/curseforge-proxy) que guarda la key como secreto.
+//!
+//! Solo para probar en tu PC: si al compilar existe `src-tauri/curseforge.key`
+//! (ignorado por git) o la variable TIQUI_CF_API_KEY, se usa la API directa con esa key.
 //!
 //! Los resultados se devuelven con el mismo formato que Modrinth para que la interfaz
 //! los muestre igual. Los ids de CurseForge llevan el prefijo "cf:" (por ejemplo "cf:238222").
@@ -19,6 +22,9 @@ use std::io::Read;
 use tauri::AppHandle;
 
 const API: &str = "https://api.curseforge.com/v1";
+/// Servidor intermediario (Cloudflare Worker). Es público a propósito: no contiene la key.
+/// Se puede cambiar al compilar con TIQUI_CF_PROXY.
+const DEFAULT_PROXY: &str = "https://tiquilauncher-curseforge.tiquilauncher.workers.dev";
 const MINECRAFT: u32 = 432;
 pub const PREFIX: &str = "cf:";
 
@@ -32,14 +38,31 @@ pub fn api_key() -> Option<&'static str> {
     option_env!("TIQUI_CF_API_KEY").filter(|k| !k.trim().is_empty())
 }
 
-pub fn enabled() -> bool {
-    api_key().is_some()
+fn proxy() -> Option<&'static str> {
+    option_env!("TIQUI_CF_PROXY")
+        .unwrap_or(DEFAULT_PROXY)
+        .trim()
+        .trim_end_matches('/')
+        .split_whitespace()
+        .next()
+        // https siempre; http solo para probar el servidor en la propia PC.
+        .filter(|p| p.starts_with("https://") || p.starts_with("http://127.0.0.1"))
 }
 
-fn key() -> Result<&'static str> {
-    api_key().ok_or_else(|| {
-        anyhow!("CurseForge no está configurado en esta versión de TiquiLauncher (falta la API key).")
-    })
+pub fn enabled() -> bool {
+    api_key().is_some() || proxy().is_some()
+}
+
+/// A dónde se envían las consultas: la API directa (solo pruebas locales con key)
+/// o el servidor intermediario, que agrega la key por su cuenta.
+fn endpoint() -> Result<(String, Option<&'static str>)> {
+    if let Some(k) = api_key() {
+        return Ok((API.to_string(), Some(k)));
+    }
+    if let Some(p) = proxy() {
+        return Ok((format!("{p}/v1"), None));
+    }
+    bail!("CurseForge no está configurado en esta versión de TiquiLauncher.")
 }
 
 fn class_id(kind: &str) -> Result<u32> {
@@ -74,9 +97,12 @@ fn loader_type(loader: &str) -> Option<u32> {
 }
 
 async fn get(path: &str, query: &[(&str, String)]) -> Result<Value> {
-    let res = http()
-        .get(format!("{API}{path}"))
-        .header("x-api-key", key()?)
+    let (base, key) = endpoint()?;
+    let mut req = http().get(format!("{base}{path}"));
+    if let Some(k) = key {
+        req = req.header("x-api-key", k);
+    }
+    let res = req
         .header("Accept", "application/json")
         .query(query)
         .send()
@@ -86,9 +112,12 @@ async fn get(path: &str, query: &[(&str, String)]) -> Result<Value> {
 }
 
 async fn post(path: &str, body: Value) -> Result<Value> {
-    let res = http()
-        .post(format!("{API}{path}"))
-        .header("x-api-key", key()?)
+    let (base, key) = endpoint()?;
+    let mut req = http().post(format!("{base}{path}"));
+    if let Some(k) = key {
+        req = req.header("x-api-key", k);
+    }
+    let res = req
         .header("Accept", "application/json")
         .json(&body)
         .send()
@@ -99,7 +128,7 @@ async fn post(path: &str, body: Value) -> Result<Value> {
 
 async fn check(res: reqwest::Response) -> Result<Value> {
     match res.status().as_u16() {
-        403 => bail!("CurseForge rechazó la API key."),
+        403 => bail!("CurseForge rechazó la consulta (403). Intenta de nuevo más tarde."),
         429 => bail!("Demasiadas búsquedas seguidas en CurseForge. Espera un momento."),
         s if s >= 400 => bail!("CurseForge respondió con error {s}"),
         _ => Ok(res.json().await?),
@@ -147,7 +176,10 @@ pub async fn search(
     if let Some(gv) = game_version.filter(|s| !s.is_empty()) {
         q.push(("gameVersion", gv.to_string()));
     }
-    if kind == "mod" || kind == "modpack" {
+    if kind == "modpack" {
+        // Solo modpacks que el launcher puede instalar (Fabric y Quilt).
+        q.push(("modLoaderTypes", "[4,5]".into()));
+    } else if kind == "mod" {
         if let Some(t) = loader.and_then(loader_type) {
             q.push(("modLoaderType", t.to_string()));
         }
@@ -310,8 +342,12 @@ pub async fn install_modpack(
     download::emit_progress(app, &key_name, "Buscando la última versión", 0, 0);
 
     let m = get(&format!("/mods/{id}"), &[]).await?["data"].clone();
-    let files = get(&format!("/mods/{id}/files"), &[("pageSize", "20".into())]).await?;
-    let mut list: Vec<Value> = files["data"].as_array().cloned().unwrap_or_default();
+    // Algunos modpacks tienen versiones para varios cargadores: se toma la de Fabric o Quilt.
+    let mut list: Vec<Value> = Vec::new();
+    for lt in ["4", "5"] {
+        let files = get(&format!("/mods/{id}/files"), &[("pageSize", "20".into()), ("modLoaderType", lt.into())]).await?;
+        list.extend(files["data"].as_array().cloned().unwrap_or_default());
+    }
     list.sort_by(|a, b| b["fileDate"].as_str().cmp(&a["fileDate"].as_str()));
     let pack = list.into_iter().next().ok_or_else(|| anyhow!("El modpack no tiene archivos"))?;
     let url = pack["downloadUrl"].as_str().ok_or_else(|| {

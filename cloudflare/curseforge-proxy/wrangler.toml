@@ -1,0 +1,7 @@
+name = "tiquilauncher-curseforge"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+# La API key NO va aquí: se guarda como secreto con
+#   npx wrangler secret put CF_API_KEY

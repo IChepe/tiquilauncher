@@ -50,7 +50,7 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 - [x] Modrinth: mods, modpacks, resource packs, shaders y data packs
 - [x] Skins y capas
 - [ ] Forge y NeoForge
-- [x] CurseForge (necesita API key: ver [docs/CURSEFORGE.md](docs/CURSEFORGE.md))
+- [x] CurseForge (la API key se protege con un servidor intermediario: [docs/CURSEFORGE.md](docs/CURSEFORGE.md))
 - [ ] Actualizaciones automáticas del launcher
 
 ### 🛠️ Compilar
@@ -101,7 +101,7 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 - [x] Modrinth: mods, modpacks, resource packs, shaders and data packs
 - [x] Skins and capes
 - [ ] Forge and NeoForge
-- [x] CurseForge (needs an API key: see [docs/CURSEFORGE.md](docs/CURSEFORGE.md))
+- [x] CurseForge (the API key is kept on a proxy server: [docs/CURSEFORGE.md](docs/CURSEFORGE.md))
 - [ ] Launcher auto-updates
 
 ### 🛠️ Build

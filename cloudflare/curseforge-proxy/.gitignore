@@ -1,0 +1,4 @@
+# Secretos para probar en local: NUNCA subirlos
+.dev.vars
+.wrangler/
+node_modules/
