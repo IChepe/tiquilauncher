@@ -2,6 +2,8 @@
   import { app, type View } from "$lib/state.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import FrogMark from "./FrogMark.svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { DONATE_URL } from "$lib/links";
 
   const items: { view: View; label: string; icon: IconName }[] = [
     { view: "home", label: "Inicio", icon: "home" },
@@ -45,6 +47,7 @@
             <small>Cuenta de Microsoft · Premium</small>
           </div>
           <button onclick={() => { menu = false; app.view = "skins"; }}><Icon name="shirt" size={16} /> Cambiar skin</button>
+          <button onclick={() => { menu = false; openUrl(DONATE_URL); }}><Icon name="heart" size={16} /> Invita a comer al creador</button>
           <button class="danger" onclick={() => { menu = false; app.logout(); }}><Icon name="logout" size={16} /> Cerrar sesión</button>
         {:else}
           <div class="who">
@@ -52,6 +55,7 @@
             <small>Inicia sesión para poder jugar</small>
           </div>
           <button class="accent" onclick={() => { menu = false; app.showLogin = true; }}><Icon name="logout" size={16} /> Iniciar sesión con Microsoft</button>
+          <button onclick={() => { menu = false; openUrl(DONATE_URL); }}><Icon name="heart" size={16} /> Invita a comer al creador</button>
         {/if}
       </div>
     {/if}

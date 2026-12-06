@@ -4,6 +4,7 @@
   import { THEME_LIST } from "$lib/themes";
   import HeroArt from "./HeroArt.svelte";
   import Icon from "./Icon.svelte";
+  import DonateCard from "./DonateCard.svelte";
 
   let ramGb = $state(Math.round(app.settings.ramMb / 1024));
   let javaPath = $state(app.settings.javaPath ?? "");
@@ -96,6 +97,8 @@
       <span>Mostrar snapshots al crear instancias</span>
     </label>
   </div>
+
+  <DonateCard />
 
   <div class="save">
     <span class="version">

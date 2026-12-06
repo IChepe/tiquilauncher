@@ -10,7 +10,8 @@
 <p align="center"><img src="static/banners/bosque.webp" alt="Banner Monteverde"></p>
 
 <p align="center">
-⬇️ <a href="https://github.com/IChepe/tiquilauncher/releases/latest"><b>Descargar para Windows / Download for Windows</b></a>
+⬇️ <a href="https://github.com/IChepe/tiquilauncher/releases/latest"><b>Descargar para Windows / Download for Windows</b></a><br>
+🍽️ <a href="https://paypal.me/JAstorgaMora"><b>Invita a comer al creador / Buy the creator a meal</b></a>
 </p>
 
 [Español](#español) · [English](#english)
@@ -130,6 +131,14 @@ src-tauri/src/
   java.rs                  Java automático / automatic Java runtime
   download.rs              Descargas en paralelo con SHA1 / parallel SHA1-verified downloads
 ```
+
+## 🍽️ Apoya el proyecto / Support the project
+
+TiquiLauncher es gratis y de código abierto, y lo seguirá siendo. Si te gusta y quieres que siga creciendo, puedes **invitar a comer al creador** con una donación por PayPal. ¡Pura vida!
+
+TiquiLauncher is free and open source, and it will stay that way. If you enjoy it and want it to keep growing, you can **buy the creator a meal** with a PayPal donation.
+
+👉 **[paypal.me/JAstorgaMora](https://paypal.me/JAstorgaMora)**
 
 ## 📄 Licencia / License
 
