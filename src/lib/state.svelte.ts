@@ -22,7 +22,7 @@ const MAX_LOG_LINES = 3000;
 class AppState {
   view = $state<View>("home");
   instances = $state<Instance[]>([]);
-  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque" });
+  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true });
   info = $state({ version: "", curseforge: false });
   /** Cuenta premium. Sin ella se puede explorar el launcher, pero no jugar. */
   account = $state<Account | null>(null);
@@ -106,6 +106,16 @@ class AppState {
     setTimeout(() => {
       if (this.toast === current) this.toast = null;
     }, kind === "error" ? 7000 : 3000);
+  }
+
+  async setAnimations(on: boolean) {
+    const next = { ...this.settings, animations: on };
+    this.settings = next;
+    try {
+      await api.saveSettings(next);
+    } catch (e) {
+      this.notify("error", String(e));
+    }
   }
 
   async setTheme(id: ThemeId) {

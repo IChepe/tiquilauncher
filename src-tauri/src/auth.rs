@@ -219,10 +219,20 @@ async fn minecraft_token(app: Option<&AppHandle>, ms_access: &str) -> Result<(St
         .send()
         .await?;
     if res.status().as_u16() == 403 {
-        bail!(
-            "Mojang todavía no aprobó esta app para usar la API de Minecraft. \
-             Revisa la guía docs/AZURE.md (paso \"Pedir acceso a Mojang\")."
-        );
+        // La respuesta de error no trae tokens: solo el motivo del rechazo.
+        let body = res.text().await.unwrap_or_default();
+        eprintln!("[login] Minecraft respondió 403: {body}");
+        if body.contains("Invalid app registration") {
+            bail!(
+                "Mojang todavía no aprobó esta app para usar la API de Minecraft. \
+                 Revisa la guía docs/AZURE.md (paso \"Pedir acceso a Mojang\")."
+            );
+        }
+        let reason = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|v| v["errorMessage"].as_str().or(v["error"].as_str()).map(String::from))
+            .unwrap_or_else(|| "sin detalles".into());
+        bail!("Minecraft rechazó el inicio de sesión (403): {reason}");
     }
     let mc: Value = res
         .error_for_status()

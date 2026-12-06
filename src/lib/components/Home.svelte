@@ -52,7 +52,7 @@
 <section class="home">
   <!-- Destacado: 1160 × 280, radio 20, texto en (40, 40) -->
   <div class="hero">
-    <HeroArt theme={app.settings.theme} />
+    <HeroArt theme={app.settings.theme} animated={app.settings.animations} />
     <div class="text">
       <p class="eyebrow">{app.theme.eyebrow}<FrogMark size={19} /></p>
       <h1>{app.theme.greeting(app.playerName)}</h1>

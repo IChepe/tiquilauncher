@@ -20,6 +20,7 @@ export type Settings = {
   javaPath: string | null;
   showSnapshots: boolean;
   theme: ThemeId;
+  animations: boolean;
 };
 
 export type VersionEntry = {

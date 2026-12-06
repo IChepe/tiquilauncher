@@ -45,6 +45,17 @@
   </div>
 
   <div class="card group">
+    <h2>Animaciones</h2>
+    <div class="anim">
+      <div class="who">
+        <strong>Animaciones del banner</strong>
+        <small>La rana parpadea y mira a los lados, la lava baja, el sol se esconde y la bandera ondea. Apágalas para ahorrar recursos.</small>
+      </div>
+      <button class="switch" class:on={app.settings.animations} role="switch" aria-checked={app.settings.animations} aria-label="Animaciones del banner" onclick={() => app.setAnimations(!app.settings.animations)}></button>
+    </div>
+  </div>
+
+  <div class="card group">
     <h2>Cuenta</h2>
     <div class="account">
       {#if app.account}
@@ -225,6 +236,11 @@
     accent-color: var(--accent);
     width: 16px;
     height: 16px;
+  }
+  .anim {
+    display: flex;
+    align-items: center;
+    gap: 16px;
   }
   .version {
     display: flex;

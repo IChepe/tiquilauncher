@@ -38,6 +38,8 @@ pub struct Settings {
     pub show_snapshots: bool,
     /// bosque | carreta | tricolor | arenal
     pub theme: String,
+    /// Animaciones de los banners (rana, lava, sol, bandera). Se pueden apagar.
+    pub animations: bool,
 }
 
 impl Default for Settings {
@@ -47,6 +49,7 @@ impl Default for Settings {
             java_path: None,
             show_snapshots: false,
             theme: "bosque".into(),
+            animations: true,
         }
     }
 }
