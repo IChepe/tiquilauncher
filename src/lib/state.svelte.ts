@@ -97,9 +97,13 @@ class AppState {
     this.account = account;
     applyTheme(settings.theme);
     for (const id of running) this.running[id] = true;
-    // Busca actualizaciones al abrir (en segundo plano) y luego cada 6 horas.
+    // Busca actualizaciones al abrir (en segundo plano), cada 6 horas y al volver a la ventana
+    // (como mucho cada 15 minutos), para no perderse una versión si el launcher queda abierto.
     this.checkUpdate();
     setInterval(() => this.checkUpdate(), 6 * 60 * 60 * 1000);
+    window.addEventListener("focus", () => {
+      if (Date.now() - this.#lastCheck > 15 * 60 * 1000) this.checkUpdate();
+    });
   }
 
   async refresh() {
@@ -269,15 +273,21 @@ class AppState {
   update = $state<{ version: string; notes: string; status: "available" | "downloading" | "error"; pct: number | null } | null>(null);
   updateDismissed = $state(false);
   #pending: Update | null = null;
+  #lastCheck = 0;
 
   /** Revisa GitHub Releases. `manual` = el usuario tocó "Buscar actualizaciones". */
   async checkUpdate(manual = false) {
+    // No interrumpir una descarga en curso.
+    if (this.update?.status === "downloading") return;
+    this.#lastCheck = Date.now();
     try {
       const u = await check();
       if (u) {
+        // Si es la misma versión que ya avisamos, se respeta que la persona haya cerrado el aviso.
+        const isNew = this.update?.version !== u.version;
         this.#pending = u;
         this.update = { version: u.version, notes: u.body ?? "", status: "available", pct: null };
-        this.updateDismissed = false;
+        if (isNew) this.updateDismissed = false;
       } else if (manual) {
         this.notify("ok", `Tienes la última versión (${this.info.version}). ¡Pura vida!`);
       }

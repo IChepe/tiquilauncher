@@ -72,35 +72,79 @@ pub async fn current(uuid: &str) -> Result<Option<String>> {
     Ok(v["cape"].as_str().filter(|c| valid_id(c)).map(str::to_string))
 }
 
+/// Quita las líneas "-----BEGIN ...-----" de un PEM y decodifica el base64.
+fn pem_der(pem: &str) -> Result<Vec<u8>> {
+    use base64::Engine;
+    let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect::<Vec<_>>().join("");
+    Ok(base64::engine::general_purpose::STANDARD.decode(body.trim())?)
+}
+
+fn private_key(pem: &str) -> Result<rsa::RsaPrivateKey> {
+    use rsa::pkcs1::DecodeRsaPrivateKey;
+    use rsa::pkcs8::DecodePrivateKey;
+    let der = pem_der(pem)?;
+    // Mojang dice "RSA PRIVATE KEY" pero manda PKCS#8; se aceptan los dos formatos.
+    rsa::RsaPrivateKey::from_pkcs8_der(&der)
+        .or_else(|_| rsa::RsaPrivateKey::from_pkcs1_der(&der))
+        .context("Llave del certificado inválida")
+}
+
+/// Mensaje que se firma (debe coincidir con cloudflare/capes/src/index.js).
+fn message(uuid: &str, ts: i64, cape: Option<&str>) -> String {
+    format!("tiquicapes:{uuid}:{ts}:{}", cape.unwrap_or(""))
+}
+
 /// Cambia la capa de la cuenta con sesión iniciada (None = quitarla).
+///
+/// Se usa el certificado de jugador de Mojang (el que Minecraft usa para firmar el chat):
+/// Mojang firma la llave pública para este UUID, y con la llave privada se firma la petición.
+/// El token de Microsoft solo viaja a Mojang, nunca al servidor de capas.
 pub async fn set(state: &auth::AuthState, root: &Path, cape: Option<String>) -> Result<Option<String>> {
+    use base64::Engine;
+    use rsa::signature::{SignatureEncoding, Signer};
+
     if let Some(c) = &cape {
         if !valid_id(c) {
             bail!("Capa inválida");
         }
     }
     let s = auth::session(state, root).await?;
-    let uuid = s.account.uuid.replace('-', "");
+    let uuid = s.account.uuid.replace('-', "").to_ascii_lowercase();
 
-    // 1. Desafío del servidor de capas
-    let ch: Value = http().get(format!("{API}/v1/auth/challenge")).send().await?.error_for_status()?.json().await?;
-    let ts = ch["ts"].as_i64().context("Desafío inválido")?;
-    let server_id = ch["serverId"].as_str().context("Desafío inválido")?;
-
-    // 2. Le decimos a Mojang que "entramos" a ese servidor (el token solo viaja a Mojang)
+    // 1. Certificado de jugador
     let res = http()
-        .post("https://sessionserver.mojang.com/session/minecraft/join")
-        .json(&json!({ "accessToken": s.token, "selectedProfile": uuid, "serverId": server_id }))
+        .post("https://api.minecraftservices.com/player/certificates")
+        .bearer_auth(&s.token)
+        .header("Content-Length", "0")
         .send()
         .await?;
     if !res.status().is_success() {
-        bail!("Mojang no aceptó la sesión ({}). Vuelve a iniciar sesión.", res.status());
+        bail!("Mojang no entregó tu certificado de jugador ({}). Si tu cuenta tiene el multijugador desactivado, no se pueden usar capas.", res.status());
     }
+    let cert: Value = res.json().await?;
+    let private_pem = cert["keyPair"]["privateKey"].as_str().context("Certificado incompleto")?;
+    let public_pem = cert["keyPair"]["publicKey"].as_str().context("Certificado incompleto")?;
+    let key_signature = cert["publicKeySignatureV2"].as_str().context("Certificado incompleto")?;
+    let expires_at = cert["expiresAt"].as_str().context("Certificado incompleto")?;
 
-    // 3. El servidor de capas confirma con Mojang y guarda la capa
+    // 2. Firma de la petición
+    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() as i64;
+    let signing = rsa::pkcs1v15::SigningKey::<rsa::sha2::Sha256>::new(private_key(private_pem)?);
+    let signature = signing.sign(message(&uuid, ts, cape.as_deref()).as_bytes()).to_vec();
+    let b64 = base64::engine::general_purpose::STANDARD;
+
+    // 3. El servidor de capas comprueba el certificado y la firma
     let res = http()
         .put(format!("{API}/v1/me/cape"))
-        .json(&json!({ "name": s.account.name, "ts": ts, "cape": cape }))
+        .json(&json!({
+            "uuid": uuid,
+            "ts": ts,
+            "cape": cape,
+            "publicKey": b64.encode(pem_der(public_pem)?),
+            "expiresAt": expires_at,
+            "keySignature": key_signature,
+            "signature": b64.encode(signature),
+        }))
         .send()
         .await?;
     let status = res.status();
@@ -151,6 +195,21 @@ pub fn supported_versions() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn firma() {
+        use rsa::pkcs8::EncodePrivateKey;
+        use rsa::signature::{SignatureEncoding, Signer, Verifier};
+        let key = rsa::RsaPrivateKey::new(&mut rand_core::OsRng, 1024).unwrap();
+        let pem = key.to_pkcs8_pem(Default::default()).unwrap().replace("PRIVATE KEY", "RSA PRIVATE KEY");
+        let parsed = private_key(&pem).unwrap();
+        let msg = message("abc", 1, Some("rana"));
+        assert_eq!(msg, "tiquicapes:abc:1:rana");
+        let sig = rsa::pkcs1v15::SigningKey::<rsa::sha2::Sha256>::new(parsed).sign(msg.as_bytes());
+        let vk = rsa::pkcs1v15::VerifyingKey::<rsa::sha2::Sha256>::new(key.to_public_key());
+        assert!(vk.verify(msg.as_bytes(), &rsa::pkcs1v15::Signature::try_from(sig.to_vec().as_slice()).unwrap()).is_ok());
+        assert_eq!(message("abc", 1, None), "tiquicapes:abc:1:");
+    }
 
     #[test]
     fn versions() {
