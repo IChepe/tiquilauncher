@@ -39,7 +39,7 @@ pub async fn client_jar(app: &AppHandle, root: &Path) -> Result<PathBuf> {
     download::download_all(
         app,
         "icons",
-        "Descargando texturas del juego",
+        crate::i18n::t("Descargando texturas del juego", "Downloading game textures"),
         vec![DlTask {
             url: v.downloads.client.url.clone(),
             path: jar.clone(),
@@ -61,8 +61,8 @@ fn valid_path(p: &str) -> bool {
 /// Lee texturas (por ejemplo "block/dirt" o "entity/creeper/creeper") y las devuelve
 /// como data URL. Las que no existen en esa versión del juego simplemente se omiten.
 pub fn read(jar: &Path, paths: &[String]) -> Result<HashMap<String, String>> {
-    let file = std::fs::File::open(jar).with_context(|| format!("No se pudo abrir {}", jar.display()))?;
-    let mut zip = zip::ZipArchive::new(file).context("El archivo del juego está dañado")?;
+    let file = std::fs::File::open(jar).with_context(|| tr!("No se pudo abrir {}", "Couldn't open {}", jar.display()))?;
+    let mut zip = zip::ZipArchive::new(file).context(crate::i18n::t("El archivo del juego está dañado", "The game file is damaged"))?;
     let mut out = HashMap::new();
     for p in paths {
         if !valid_path(p) {
@@ -92,11 +92,11 @@ pub fn read_image(path: &str) -> Result<String> {
         Some("jpg") | Some("jpeg") => "image/jpeg",
         Some("webp") => "image/webp",
         Some("gif") => "image/gif",
-        _ => bail!("Usa una imagen PNG, JPG, WEBP o GIF"),
+        _ => bail!(crate::i18n::t("Usa una imagen PNG, JPG, WEBP o GIF", "Use a PNG, JPG, WEBP or GIF image")),
     };
-    let meta = std::fs::metadata(path).context("No se pudo leer la imagen")?;
+    let meta = std::fs::metadata(path).context(crate::i18n::t("No se pudo leer la imagen", "Couldn't read the image"))?;
     if meta.len() > 8 * 1024 * 1024 {
-        return Err(anyhow!("La imagen es muy pesada (máximo 8 MB)"));
+        return Err(anyhow!(crate::i18n::t("La imagen es muy pesada (máximo 8 MB)", "The image is too large (8 MB max)")));
     }
     let bytes = std::fs::read(path)?;
     Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))

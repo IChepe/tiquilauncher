@@ -2,6 +2,7 @@
   import { app } from "$lib/state.svelte";
   import WindowControls from "./WindowControls.svelte";
   import Icon from "./Icon.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   const titles: Record<string, string> = {
     home: "Inicio",
@@ -21,13 +22,13 @@
 </script>
 
 <header class="top" data-tauri-drag-region>
-  <span class="title" data-tauri-drag-region>{titles[app.view]}</span>
+  <span class="title" data-tauri-drag-region>{t(titles[app.view])}</span>
   <form class="search" onsubmit={submit}>
     <Icon name="search" size={16} />
-    <input bind:value={q} placeholder="Buscar mods, modpacks y data packs…" />
+    <input bind:value={q} placeholder={t("Buscar mods, modpacks y data packs…")} />
   </form>
   <div class="drag" data-tauri-drag-region></div>
-  <button class="console" class:on={app.consoleOpen} title="Consola del juego" onclick={() => (app.consoleOpen = !app.consoleOpen)}>
+  <button class="console" class:on={app.consoleOpen} title={t("Consola del juego")} onclick={() => (app.consoleOpen = !app.consoleOpen)}>
     <Icon name="terminal" size={16} />
   </button>
   <WindowControls />

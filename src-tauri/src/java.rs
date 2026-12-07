@@ -42,16 +42,16 @@ pub async fn ensure_runtime(app: &AppHandle, root: &Path, instance: &str, compon
         }
     }
 
-    download::emit_progress(app, instance, "Buscando Java", 0, 0);
+    download::emit_progress(app, instance, crate::i18n::t("Buscando Java", "Looking for Java"), 0, 0);
     let index: Value = fetch_json(RUNTIME_INDEX).await?;
     let manifest_url = index[platform_key()][component][0]["manifest"]["url"]
         .as_str()
-        .ok_or_else(|| anyhow!("Mojang no ofrece Java '{component}' para {}", platform_key()))?
+        .ok_or_else(|| anyhow!(tr!("Mojang no ofrece Java '{component}' para {}", "Mojang doesn't offer Java '{component}' for {}", platform_key())))?
         .to_string();
     let manifest: Value = fetch_json(&manifest_url).await?;
     let files = manifest["files"]
         .as_object()
-        .ok_or_else(|| anyhow!("Manifiesto de Java inválido"))?;
+        .ok_or_else(|| anyhow!(crate::i18n::t("Manifiesto de Java inválido", "Invalid Java manifest")))?;
 
     let mut tasks = Vec::new();
     #[cfg(unix)]
@@ -87,7 +87,7 @@ pub async fn ensure_runtime(app: &AppHandle, root: &Path, instance: &str, compon
         }
     }
 
-    download::download_all(app, instance, "Descargando Java", tasks).await?;
+    download::download_all(app, instance, crate::i18n::t("Descargando Java", "Downloading Java"), tasks).await?;
 
     #[cfg(unix)]
     {
@@ -102,5 +102,5 @@ pub async fn ensure_runtime(app: &AppHandle, root: &Path, instance: &str, compon
     }
 
     tokio::fs::write(&marker, component).await?;
-    find_java(&dir).with_context(|| format!("No se encontró Java dentro de {}", dir.display()))
+    find_java(&dir).with_context(|| tr!("No se encontró Java dentro de {}", "Java wasn't found inside {}", dir.display()))
 }

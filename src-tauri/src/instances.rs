@@ -47,6 +47,8 @@ pub struct Settings {
     pub capes: bool,
     /// Estilo del botón Jugar: tiqui | minecraft
     pub play_style: String,
+    /// "es" | "en", o "" para usar el idioma del sistema.
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -59,6 +61,7 @@ impl Default for Settings {
             animations: true,
             capes: true,
             play_style: "tiqui".into(),
+            language: String::new(),
         }
     }
 }
@@ -77,7 +80,7 @@ fn instances_dir(root: &Path) -> PathBuf {
 /// Evita que un id manipulado salga de la carpeta de instancias.
 fn check_id(id: &str) -> Result<()> {
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-        bail!("Id de instancia inválido");
+        bail!(crate::i18n::t("Id de instancia inválido", "Invalid instance id"));
     }
     Ok(())
 }
@@ -106,7 +109,7 @@ pub fn list(root: &Path) -> Result<Vec<Instance>> {
 
 pub fn get(root: &Path, id: &str) -> Result<Instance> {
     let file = instance_dir(root, id)?.join("instance.json");
-    let bytes = std::fs::read(&file).context("La instancia no existe")?;
+    let bytes = std::fs::read(&file).context(crate::i18n::t("La instancia no existe", "The instance doesn't exist"))?;
     Ok(serde_json::from_slice(&bytes)?)
 }
 
@@ -127,7 +130,7 @@ pub fn create(
 ) -> Result<Instance> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 40 {
-        bail!("El nombre debe tener entre 1 y 40 caracteres");
+        bail!(crate::i18n::t("El nombre debe tener entre 1 y 40 caracteres", "The name must be between 1 and 40 characters"));
     }
     let slug: String = name
         .to_lowercase()
@@ -173,10 +176,10 @@ pub fn load_settings(root: &Path) -> Settings {
 
 pub fn save_settings(root: &Path, s: &Settings) -> Result<()> {
     if !["bosque", "carreta", "tricolor", "arenal"].contains(&s.theme.as_str()) {
-        bail!("Tema desconocido");
+        bail!(crate::i18n::t("Tema desconocido", "Unknown theme"));
     }
     if !(1024..=65536).contains(&s.ram_mb) {
-        bail!("La RAM debe estar entre 1 y 64 GB");
+        bail!(crate::i18n::t("La RAM debe estar entre 1 y 64 GB", "RAM must be between 1 and 64 GB"));
     }
     std::fs::create_dir_all(root)?;
     std::fs::write(root.join("settings.json"), serde_json::to_vec_pretty(s)?)?;

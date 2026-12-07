@@ -5,6 +5,7 @@
   import HeroArt from "./HeroArt.svelte";
   import Icon from "./Icon.svelte";
   import DonateCard from "./DonateCard.svelte";
+  import { LANGUAGES, t } from "$lib/i18n.svelte";
 
   const PLAY_STYLES: { id: PlayStyle; name: string; desc: string }[] = [
     { id: "tiqui", name: "TiquiLauncher", desc: "Redondeado, con los colores del tema" },
@@ -22,7 +23,7 @@
     try {
       await api.saveSettings(next);
       app.settings = next;
-      app.notify("ok", "Ajustes guardados");
+      app.notify("ok", t("Ajustes guardados"));
     } catch (e) {
       app.notify("error", String(e));
     } finally {
@@ -32,35 +33,49 @@
 </script>
 
 <section class="settings">
-  <h1 class="h1">Ajustes</h1>
+  <h1 class="h1">{t("Ajustes")}</h1>
 
   <div class="card group">
-    <h2>Tema</h2>
-    <div class="themes">
-      {#each THEME_LIST as t (t.id)}
-        <button class="theme" class:on={app.settings.theme === t.id} onclick={() => app.setTheme(t.id)}>
-          <div class="thumb"><HeroArt theme={t.id} /></div>
-          <div class="theme-info">
-            <strong>{t.name}</strong>
-            <small>{t.desc}</small>
-          </div>
-          {#if app.settings.theme === t.id}<span class="tick"><Icon name="check" size={14} /></span>{/if}
+    <h2>{t("Idioma")}</h2>
+    <div class="langs">
+      <button class="btn" class:primary={app.settings.language === ""} onclick={() => app.setLanguage("")}>
+        <Icon name="refresh" size={14} /> {t("Automático (sistema)")}
+      </button>
+      {#each LANGUAGES as l (l.id)}
+        <button class="btn" class:primary={app.settings.language === l.id} onclick={() => app.setLanguage(l.id)}>
+          <span class="code">{l.id}</span> {l.name}
         </button>
       {/each}
     </div>
   </div>
 
   <div class="card group">
-    <h2>Botón Jugar</h2>
+    <h2>{t("Tema")}</h2>
+    <div class="themes">
+      {#each THEME_LIST as th (th.id)}
+        <button class="theme" class:on={app.settings.theme === th.id} onclick={() => app.setTheme(th.id)}>
+          <div class="thumb"><HeroArt theme={th.id} /></div>
+          <div class="theme-info">
+            <strong>{t(th.name)}</strong>
+            <small>{t(th.desc)}</small>
+          </div>
+          {#if app.settings.theme === th.id}<span class="tick"><Icon name="check" size={14} /></span>{/if}
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="card group">
+    <h2>{t("Botón Jugar")}</h2>
     <div class="themes">
       {#each PLAY_STYLES as s (s.id)}
         <button class="theme" class:on={app.settings.playStyle === s.id} onclick={() => app.setPlayStyle(s.id)}>
           <div class="thumb sample">
-            <span class="sample-btn {s.id}"><Icon name="play" size={16} />JUGAR</span>
+            <span class="sample-btn {s.id}"><Icon name="play" size={16} />{t("JUGAR")}</span>
           </div>
           <div class="theme-info">
             <strong>{s.name}</strong>
-            <small>{s.desc}</small>
+            <small>{t(s.desc)}</small>
           </div>
           {#if app.settings.playStyle === s.id}<span class="tick"><Icon name="check" size={14} /></span>{/if}
         </button>
@@ -69,62 +84,62 @@
   </div>
 
   <div class="card group">
-    <h2>Animaciones</h2>
+    <h2>{t("Animaciones")}</h2>
     <div class="anim">
       <div class="who">
-        <strong>Animaciones del banner</strong>
-        <small>La rana parpadea y mira a los lados, la lava baja, el sol se esconde y la bandera ondea. Apágalas para ahorrar recursos.</small>
+        <strong>{t("Animaciones del banner")}</strong>
+        <small>{t("La rana parpadea y mira a los lados, la lava baja, el sol se esconde y la bandera ondea. Apágalas para ahorrar recursos.")}</small>
       </div>
-      <button class="switch" class:on={app.settings.animations} role="switch" aria-checked={app.settings.animations} aria-label="Animaciones del banner" onclick={() => app.setAnimations(!app.settings.animations)}></button>
+      <button class="switch" class:on={app.settings.animations} role="switch" aria-checked={app.settings.animations} aria-label={t("Animaciones del banner")} onclick={() => app.setAnimations(!app.settings.animations)}></button>
     </div>
     <div class="anim">
       <div class="who">
-        <strong>Capas de TiquiLauncher en el juego</strong>
-        <small>Instala el mod TiquiCapes en tus instancias con mods (Fabric, Quilt, NeoForge y Forge) para ver las capas de los jugadores que usan TiquiLauncher.</small>
+        <strong>{t("Capas de TiquiLauncher en el juego")}</strong>
+        <small>{t("Instala el mod TiquiCapes en tus instancias con mods (Fabric, Quilt, NeoForge y Forge) para ver las capas de los jugadores que usan TiquiLauncher.")}</small>
       </div>
-      <button class="switch" class:on={app.settings.capes} role="switch" aria-checked={app.settings.capes} aria-label="Capas de TiquiLauncher" onclick={() => app.setCapes(!app.settings.capes)}></button>
+      <button class="switch" class:on={app.settings.capes} role="switch" aria-checked={app.settings.capes} aria-label={t("Capas de TiquiLauncher")} onclick={() => app.setCapes(!app.settings.capes)}></button>
     </div>
   </div>
 
   <div class="card group">
-    <h2>Cuenta</h2>
+    <h2>{t("Cuenta")}</h2>
     <div class="account">
       {#if app.account}
         <div class="avatar">{app.account.name.slice(0, 1).toUpperCase()}</div>
         <div class="who">
           <strong>{app.account.name}</strong>
-          <small>Cuenta de Microsoft · Minecraft: Java Edition</small>
+          <small>{t("Cuenta de Microsoft · Minecraft: Java Edition")}</small>
         </div>
-        <button class="btn danger" onclick={() => app.logout()}><Icon name="logout" size={16} /> Cerrar sesión</button>
+        <button class="btn danger" onclick={() => app.logout()}><Icon name="logout" size={16} /> {t("Cerrar sesión")}</button>
       {:else}
         <div class="avatar guest">?</div>
         <div class="who">
-          <strong>Sin sesión</strong>
-          <small>Para jugar necesitas una cuenta de Microsoft con Minecraft comprado.</small>
+          <strong>{t("Sin sesión")}</strong>
+          <small>{t("Para jugar necesitas una cuenta de Microsoft con Minecraft comprado.")}</small>
         </div>
-        <button class="btn primary" onclick={() => (app.showLogin = true)}>Iniciar sesión con Microsoft</button>
+        <button class="btn primary" onclick={() => (app.showLogin = true)}>{t("Iniciar sesión con Microsoft")}</button>
       {/if}
     </div>
   </div>
 
   <div class="card group">
-    <h2>Rendimiento</h2>
+    <h2>{t("Rendimiento")}</h2>
     <label class="field">
-      <span>Memoria para el juego <b>{ramGb} GB</b></span>
+      <span>{t("Memoria para el juego")} <b>{ramGb} GB</b></span>
       <input type="range" min="1" max="16" step="1" bind:value={ramGb} />
-      <small class="muted">Para vanilla bastan 2–4 GB. Modpacks grandes: 6–8 GB.</small>
+      <small class="muted">{t("Para vanilla bastan 2–4 GB. Modpacks grandes: 6–8 GB.")}</small>
     </label>
   </div>
 
   <div class="card group">
-    <h2>Java y versiones</h2>
+    <h2>{t("Java y versiones")}</h2>
     <label class="field">
-      <span>Ruta de Java personalizada (opcional)</span>
-      <input bind:value={javaPath} placeholder="Vacío = TiquiLauncher descarga el Java correcto" />
+      <span>{t("Ruta de Java personalizada (opcional)")}</span>
+      <input bind:value={javaPath} placeholder={t("Vacío = TiquiLauncher descarga el Java correcto")} />
     </label>
     <label class="toggle">
       <input type="checkbox" bind:checked={showSnapshots} />
-      <span>Mostrar snapshots al crear instancias</span>
+      <span>{t("Mostrar snapshots al crear instancias")}</span>
     </label>
   </div>
 
@@ -133,13 +148,28 @@
   <div class="save">
     <span class="version">
       <small class="muted">TiquiLauncher {app.info.version}</small>
-      <button class="btn sm" onclick={() => app.checkUpdate(true)}><Icon name="refresh" size={13} /> Buscar actualizaciones</button>
+      <button class="btn sm" onclick={() => app.checkUpdate(true)}><Icon name="refresh" size={13} /> {t("Buscar actualizaciones")}</button>
     </span>
-    <button class="btn primary" onclick={save} disabled={saving}>Guardar cambios</button>
+    <button class="btn primary" onclick={save} disabled={saving}>{t("Guardar cambios")}</button>
   </div>
 </section>
 
 <style>
+  .langs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .code {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 5px;
+    border-radius: 5px;
+    border: 1px solid currentColor;
+    opacity: 0.75;
+  }
   .settings {
     max-width: 820px;
     display: flex;

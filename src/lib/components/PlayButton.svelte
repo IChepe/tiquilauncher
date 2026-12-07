@@ -2,6 +2,7 @@
   import { app } from "$lib/state.svelte";
   import type { Instance } from "$lib/api";
   import Icon from "./Icon.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   let { instance, big = false, mini = false }: { instance: Instance; big?: boolean; mini?: boolean } = $props();
 
@@ -20,28 +21,28 @@
 </script>
 
 {#if mini}
-  <button class="mini" class:mc class:running title={running ? "Detener" : app.account ? "Jugar" : "Inicia sesión con Microsoft para jugar"} disabled={busy} onclick={click}>
+  <button class="mini" class:mc class:running title={running ? t("Detener") : app.account ? t("Jugar") : t("Inicia sesión con Microsoft para jugar")} disabled={busy} onclick={click}>
     {#if busy}<span class="spinner small"></span>{:else}<Icon name={running ? "stop" : "play"} size={14} />{/if}
   </button>
 {:else if running}
   <button class="play running" class:mc class:big onclick={click}>
     <Icon name="stop" size={big ? 18 : 15} />
-    <span>Detener</span>
+    <span>{t("Detener")}</span>
   </button>
 {:else}
   <button class="play" class:mc class:big class:busy disabled={busy} onclick={click}>
     {#if busy}
       <span class="fill" style:width={pct !== null ? `${pct}%` : "100%"} class:indeterminate={pct === null}></span>
       <span class="label">
-        <span>{progress?.stage ?? "Preparando"}</span>
+        <span>{progress?.stage ?? t("Preparando")}</span>
         {#if pct !== null}<span class="pct">{pct}%</span>{/if}
       </span>
     {:else if !app.account}
       <Icon name="logout" size={big ? 18 : 15} />
-      <span>{big ? "Inicia sesión para jugar" : "Iniciar sesión"}</span>
+      <span>{big ? t("Inicia sesión para jugar") : t("Iniciar sesión")}</span>
     {:else}
       <Icon name="play" size={big ? 18 : 15} />
-      <span class="word">Jugar</span>
+      <span class="word">{t("Jugar")}</span>
     {/if}
   </button>
 {/if}

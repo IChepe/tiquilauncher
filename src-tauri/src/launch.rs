@@ -106,9 +106,9 @@ pub(crate) async fn load_version_json(root: &Path, id: &str) -> Result<VersionJs
         .versions
         .iter()
         .find(|v| v.id == id)
-        .ok_or_else(|| anyhow!("La versión {id} no existe"))?;
+        .ok_or_else(|| anyhow!(tr!("La versión {id} no existe", "Version {id} doesn't exist")))?;
     let bytes = http().get(&entry.url).send().await?.error_for_status()?.bytes().await?;
-    let v: VersionJson = serde_json::from_slice(&bytes).context("JSON de versión inválido")?;
+    let v: VersionJson = serde_json::from_slice(&bytes).context(crate::i18n::t("JSON de versión inválido", "Invalid version JSON"))?;
     tokio::fs::create_dir_all(path.parent().unwrap()).await?;
     tokio::fs::write(&path, &bytes).await?;
     Ok(v)
@@ -118,7 +118,7 @@ pub(crate) async fn load_version_json(root: &Path, id: &str) -> Result<VersionJs
 fn extract_natives(jars: &[PathBuf], dest: &Path) -> Result<()> {
     std::fs::create_dir_all(dest)?;
     for jar in jars {
-        let file = std::fs::File::open(jar).with_context(|| format!("No se pudo abrir {}", jar.display()))?;
+        let file = std::fs::File::open(jar).with_context(|| tr!("No se pudo abrir {}", "Couldn't open {}", jar.display()))?;
         let mut zip = zip::ZipArchive::new(file)?;
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i)?;
@@ -163,7 +163,7 @@ pub async fn prepare(
     auth: &LaunchAuth,
 ) -> Result<Prepared> {
     let id = inst.id.as_str();
-    download::emit_progress(app, id, "Leyendo versión", 0, 0);
+    download::emit_progress(app, id, crate::i18n::t("Leyendo versión", "Reading version"), 0, 0);
     let mut v = load_version_json(root, &inst.version).await?;
 
     // Java (antes que el cargador: el instalador de Forge/NeoForge lo necesita).
@@ -182,11 +182,11 @@ pub async fn prepare(
     // Cargador de mods: su perfil cambia la clase principal y añade librerías y argumentos.
     let mut loader_jvm: Vec<String> = Vec::new();
     if inst.loader != "vanilla" {
-        download::emit_progress(app, id, "Preparando cargador de mods", 0, 0);
+        download::emit_progress(app, id, crate::i18n::t("Preparando cargador de mods", "Preparing mod loader"), 0, 0);
         let lv = inst
             .loader_version
             .clone()
-            .ok_or_else(|| anyhow!("La instancia no tiene versión de {}", inst.loader))?;
+            .ok_or_else(|| anyhow!(tr!("La instancia no tiene versión de {}", "The instance has no {} version", inst.loader)))?;
         if loader::uses_installer(&inst.loader) {
             loader::ensure_installed(app, id, root, &inst.loader, &inst.version, &lv, &java).await?;
         }
@@ -253,12 +253,12 @@ pub async fn prepare(
                     .path
                     .clone()
                     .or_else(|| maven_path(&lib.name))
-                    .ok_or_else(|| anyhow!("Librería sin ruta: {}", lib.name))?;
+                    .ok_or_else(|| anyhow!(tr!("Librería sin ruta: {}", "Library without a path: {}", lib.name)))?;
                 let p = lib_dir.join(rel);
                 if art.url.is_empty() {
                     // Generada por el instalador de Forge/NeoForge (el juego parcheado).
                     if !p.exists() {
-                        bail!("Falta {}; vuelve a abrir la instancia para reinstalar {}", lib.name, loader::display_name(&inst.loader));
+                        bail!(tr!("Falta {}; vuelve a abrir la instancia para reinstalar {}", "{} is missing; open the instance again to reinstall {}", lib.name, loader::display_name(&inst.loader)));
                     }
                 } else {
                     tasks.push(DlTask {
@@ -303,7 +303,7 @@ pub async fn prepare(
                     .path
                     .clone()
                     .or_else(|| maven_path(&format!("{}:{classifier}", lib.name)))
-                    .ok_or_else(|| anyhow!("Native sin ruta: {}", lib.name))?;
+                    .ok_or_else(|| anyhow!(tr!("Native sin ruta: {}", "Native without a path: {}", lib.name)))?;
                 let p = lib_dir.join(rel);
                 tasks.push(DlTask {
                     url: art.url.clone(),
@@ -329,14 +329,14 @@ pub async fn prepare(
         log_arg = Some(cfg.argument.replace("${path}", &path_str(&p)));
     }
 
-    download::download_all(app, id, "Descargando juego y librerías", tasks).await?;
+    download::download_all(app, id, crate::i18n::t("Descargando juego y librerías", "Downloading game and libraries"), tasks).await?;
 
     // 2. Recursos (sonidos, idiomas…)
     let idx_path = assets_dir.join("indexes").join(format!("{}.json", v.asset_index.id));
     download::download_all(
         app,
         id,
-        "Índice de recursos",
+        crate::i18n::t("Índice de recursos", "Asset index"),
         vec![DlTask {
             url: v.asset_index.url.clone(),
             path: idx_path.clone(),
@@ -359,7 +359,7 @@ pub async fn prepare(
             }
         })
         .collect();
-    download::download_all(app, id, "Descargando recursos", asset_tasks).await?;
+    download::download_all(app, id, crate::i18n::t("Descargando recursos", "Downloading assets"), asset_tasks).await?;
 
     // Versiones muy antiguas esperan los recursos con su nombre original.
     let mut game_assets = assets_dir.clone();
@@ -383,7 +383,7 @@ pub async fn prepare(
     }
 
     // 4. Natives
-    download::emit_progress(app, id, "Preparando natives", 0, 0);
+    download::emit_progress(app, id, crate::i18n::t("Preparando natives", "Preparing natives"), 0, 0);
     let nd = natives_dir.clone();
     tokio::task::spawn_blocking(move || extract_natives(&native_jars, &nd)).await??;
 
@@ -542,7 +542,7 @@ pub fn spawn(app: AppHandle, runner: Arc<Runner>, instance: String, prep: Prepar
 
     let mut child = cmd
         .spawn()
-        .with_context(|| format!("No se pudo ejecutar Java ({})", prep.java.display()))?;
+        .with_context(|| tr!("No se pudo ejecutar Java ({})", "Couldn't run Java ({})", prep.java.display()))?;
 
     pipe_logs(app.clone(), instance.clone(), child.stdout.take().unwrap());
     pipe_logs(app.clone(), instance.clone(), child.stderr.take().unwrap());

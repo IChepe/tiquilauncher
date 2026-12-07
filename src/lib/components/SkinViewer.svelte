@@ -6,6 +6,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SkinViewer, WalkingAnimation } from "skinview3d";
+  import { t } from "$lib/i18n.svelte";
 
   let {
     skin,
@@ -89,7 +90,7 @@
   });
 </script>
 
-<canvas bind:this={canvas} class="viewer" title="Arrastra para girar"></canvas>
+<canvas bind:this={canvas} class="viewer" title={t("Arrastra para girar")}></canvas>
 
 <style>
   .viewer {

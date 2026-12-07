@@ -63,22 +63,22 @@ async fn texture(url: &str) -> Result<String> {
 pub fn validate_png(bytes: &[u8]) -> Result<()> {
     const SIG: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
     if bytes.len() < 24 || bytes[..8] != SIG {
-        bail!("El archivo no es un PNG válido");
+        bail!(crate::i18n::t("El archivo no es un PNG válido", "The file isn't a valid PNG"));
     }
     let w = u32::from_be_bytes(bytes[16..20].try_into()?);
     let h = u32::from_be_bytes(bytes[20..24].try_into()?);
     if w != 64 || (h != 64 && h != 32) {
-        bail!("La skin debe medir 64×64 píxeles (esta mide {w}×{h})");
+        bail!(tr!("La skin debe medir 64×64 píxeles (esta mide {w}×{h})", "The skin must be 64×64 pixels (this one is {w}×{h})"));
     }
     if bytes.len() > 24 * 1024 {
-        bail!("La skin pesa demasiado (máximo 24 KB)");
+        bail!(crate::i18n::t("La skin pesa demasiado (máximo 24 KB)", "The skin is too large (24 KB max)"));
     }
     Ok(())
 }
 
 fn check_variant(v: &str) -> Result<()> {
     if v != "classic" && v != "slim" {
-        bail!("Modelo inválido: usa classic o slim");
+        bail!(crate::i18n::t("Modelo inválido: usa classic o slim", "Invalid model: use classic or slim"));
     }
     Ok(())
 }
@@ -86,15 +86,15 @@ fn check_variant(v: &str) -> Result<()> {
 async fn api_result(res: reqwest::Response) -> Result<Value> {
     let status = res.status().as_u16();
     if status == 429 {
-        bail!("Mojang limita los cambios seguidos. Espera un minuto y vuelve a intentar.");
+        bail!(crate::i18n::t("Mojang limita los cambios seguidos. Espera un minuto y vuelve a intentar.", "Mojang limits changes in a row. Wait a minute and try again."));
     }
     if status == 401 {
-        bail!("Tu sesión expiró. Vuelve a iniciar sesión.");
+        bail!(crate::i18n::t("Tu sesión expiró. Vuelve a iniciar sesión.", "Your session expired. Sign in again."));
     }
     let body: Value = res.json().await.unwrap_or_default();
     if status >= 400 {
-        let msg = body["errorMessage"].as_str().or(body["error"].as_str()).unwrap_or("error desconocido");
-        bail!("Mojang rechazó el cambio: {msg}");
+        let msg = body["errorMessage"].as_str().or(body["error"].as_str()).unwrap_or(crate::i18n::t("error desconocido", "unknown error"));
+        bail!(tr!("Mojang rechazó el cambio: {msg}", "Mojang rejected the change: {msg}"));
     }
     Ok(body)
 }
@@ -172,7 +172,7 @@ pub async fn set_cape(state: &auth::AuthState, root: &Path, cape: Option<String>
 
 /// Lee un PNG del disco (elegido por el usuario) y lo devuelve como data URL para la vista previa.
 pub fn read_file(path: &str) -> Result<(Vec<u8>, String)> {
-    let bytes = std::fs::read(path).context("No se pudo leer el archivo")?;
+    let bytes = std::fs::read(path).context(crate::i18n::t("No se pudo leer el archivo", "Couldn't read the file"))?;
     validate_png(&bytes)?;
     let url = data_url(&bytes);
     Ok((bytes, url))
@@ -186,7 +186,7 @@ fn lib_dir(root: &Path) -> PathBuf {
 
 fn check_id(id: &str) -> Result<()> {
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
-        bail!("Id de skin inválido");
+        bail!(crate::i18n::t("Id de skin inválido", "Invalid skin id"));
     }
     Ok(())
 }
@@ -240,7 +240,7 @@ pub fn library_bytes(root: &Path, id: &str) -> Result<(Vec<u8>, String)> {
     let entry = load_index(root)
         .into_iter()
         .find(|s| s.id == id)
-        .ok_or_else(|| anyhow!("La skin no existe"))?;
+        .ok_or_else(|| anyhow!(crate::i18n::t("La skin no existe", "The skin doesn't exist")))?;
     let bytes = std::fs::read(lib_dir(root).join(format!("{id}.png")))?;
     Ok((bytes, entry.variant))
 }

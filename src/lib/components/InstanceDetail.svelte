@@ -5,6 +5,7 @@
   import InstanceIcon from "./InstanceIcon.svelte";
   import PlayButton from "./PlayButton.svelte";
   import IconPicker from "./IconPicker.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   const inst = $derived(app.detail);
   const tabs: { kind: ContentKind; label: string }[] = [
@@ -65,10 +66,10 @@
 
 {#if inst}
   <section>
-    <button class="back" onclick={() => (app.view = "instances")}><Icon name="back" size={16} /> Instancias</button>
+    <button class="back" onclick={() => (app.view = "instances")}><Icon name="back" size={16} /> {t("Instancias")}</button>
 
     <header class="head card">
-      <button class="icon-btn" title="Cambiar ícono" onclick={() => (pickIcon = true)}>
+      <button class="icon-btn" title={t("Cambiar ícono")} onclick={() => (pickIcon = true)}>
         <InstanceIcon name={inst.name} url={inst.iconUrl} data={inst.iconData} index={inst.accent} size={72} />
         <span class="pencil"><Icon name="pencil" size={12} /></span>
       </button>
@@ -80,11 +81,11 @@
         </div>
       </div>
       <div class="actions">
-        <button class="btn icon" title="Abrir carpeta" onclick={() => app.openFolder(inst.id)}><Icon name="folder" /></button>
+        <button class="btn icon" title={t("Abrir carpeta")} onclick={() => app.openFolder(inst.id)}><Icon name="folder" /></button>
         {#if confirmDelete}
-          <button class="btn danger" onclick={() => app.remove(inst.id)}>¿Borrar todo?</button>
+          <button class="btn danger" onclick={() => app.remove(inst.id)}>{t("¿Borrar todo?")}</button>
         {:else}
-          <button class="btn icon danger" title="Eliminar instancia" onclick={() => (confirmDelete = true)}><Icon name="trash" /></button>
+          <button class="btn icon danger" title={t("Eliminar instancia")} onclick={() => (confirmDelete = true)}><Icon name="trash" /></button>
         {/if}
         <PlayButton instance={inst} big />
       </div>
@@ -92,29 +93,29 @@
 
     <div class="bar">
       <div class="tabs">
-        {#each tabs as t}
-          <button class:active={tab === t.kind} onclick={() => (tab = t.kind)}>{t.label}</button>
+        {#each tabs as tb}
+          <button class:active={tab === tb.kind} onclick={() => (tab = tb.kind)}>{t(tb.label)}</button>
         {/each}
       </div>
-      <input class="filter" placeholder="Filtrar…" bind:value={filter} />
+      <input class="filter" placeholder={t("Filtrar…")} bind:value={filter} />
       <span class="spacer"></span>
-      <button class="btn primary" onclick={() => app.browse(tab, inst.id)}><Icon name="plus" size={16} /> Agregar {tabs.find((t) => t.kind === tab)?.label.toLowerCase()}</button>
+      <button class="btn primary" onclick={() => app.browse(tab, inst.id)}><Icon name="plus" size={16} /> {t("Agregar {what}", { what: t(tabs.find((tb) => tb.kind === tab)?.label ?? "").toLowerCase() })}</button>
     </div>
 
     {#if tab === "mod" && inst.loader === "vanilla"}
       <div class="card empty">
         <Icon name="cube" size={30} />
-        <strong>Esta instancia es Vanilla</strong>
-        <span>Para usar mods crea una instancia con Fabric, Quilt, NeoForge o Forge.</span>
-        <button class="btn primary" onclick={() => (app.showNewInstance = true)}>Nueva instancia con mods</button>
+        <strong>{t("Esta instancia es Vanilla")}</strong>
+        <span>{t("Para usar mods crea una instancia con Fabric, Quilt, NeoForge o Forge.")}</span>
+        <button class="btn primary" onclick={() => (app.showNewInstance = true)}>{t("Nueva instancia con mods")}</button>
       </div>
     {:else if loading && !items.length}
       <div class="empty"><span class="spinner"></span></div>
     {:else if !visible.length}
       <div class="card empty">
         <Icon name="compass" size={30} />
-        <strong>{filter ? "Nada coincide con el filtro" : "Todavía no hay nada aquí"}</strong>
-        {#if !filter}<button class="btn soft" onclick={() => app.browse(tab, inst.id)}>Buscar en Modrinth</button>{/if}
+        <strong>{filter ? t("Nada coincide con el filtro") : t("Todavía no hay nada aquí")}</strong>
+        {#if !filter}<button class="btn soft" onclick={() => app.browse(tab, inst.id)}>{t("Buscar en Modrinth")}</button>{/if}
       </div>
     {:else}
       <div class="list card">
@@ -125,8 +126,8 @@
               <strong>{item.title}</strong>
               <small>{item.file}</small>
             </div>
-            <button class="switch" class:on={item.enabled} title={item.enabled ? "Desactivar" : "Activar"} aria-label="Activar o desactivar" onclick={() => toggle(item)}></button>
-            <button class="btn icon danger" title="Eliminar" onclick={() => remove(item)}><Icon name="trash" size={16} /></button>
+            <button class="switch" class:on={item.enabled} title={item.enabled ? t("Desactivar") : t("Activar")} aria-label={t("Activar o desactivar")} onclick={() => toggle(item)}></button>
+            <button class="btn icon danger" title={t("Eliminar")} onclick={() => remove(item)}><Icon name="trash" size={16} /></button>
           </div>
         {/each}
       </div>

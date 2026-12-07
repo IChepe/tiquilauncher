@@ -4,17 +4,18 @@
   import Icon from "./Icon.svelte";
   import InstanceIcon from "./InstanceIcon.svelte";
   import PlayButton from "./PlayButton.svelte";
+  import { t } from "$lib/i18n.svelte";
 </script>
 
 <section>
   <header class="head">
     <div>
-      <h1 class="h1">Instancias</h1>
-      <p class="muted">Cada instancia tiene sus propios mundos, mods y ajustes.</p>
+      <h1 class="h1">{t("Instancias")}</h1>
+      <p class="muted">{t("Cada instancia tiene sus propios mundos, mods y ajustes.")}</p>
     </div>
     <div class="head-actions">
-      <button class="btn" onclick={() => app.browse("modpack", null)}><Icon name="download" size={16} /> Instalar modpack</button>
-      <button class="btn primary" onclick={() => (app.showNewInstance = true)}><Icon name="plus" size={16} /> Nueva instancia</button>
+      <button class="btn" onclick={() => app.browse("modpack", null)}><Icon name="download" size={16} /> {t("Instalar modpack")}</button>
+      <button class="btn primary" onclick={() => (app.showNewInstance = true)}><Icon name="plus" size={16} /> {t("Nueva instancia")}</button>
     </div>
   </header>
 
@@ -28,20 +29,20 @@
             <div class="tags">
               <span class="tag">{inst.version}</span>
               <span class="tag" class:loader={inst.loader !== "vanilla"}>{loaderName(inst.loader)}</span>
-              {#if app.running[inst.id]}<span class="tag live">● En juego</span>{/if}
+              {#if app.running[inst.id]}<span class="tag live">● {t("En juego")}</span>{/if}
             </div>
           </div>
         </div>
         <footer>
           <PlayButton instance={inst} />
           <span class="spacer"></span>
-          <span class="open">Gestionar <Icon name="chevron" size={14} /></span>
+          <span class="open">{t("Gestionar")} <Icon name="chevron" size={14} /></span>
         </footer>
       </div>
     {/each}
     <button class="card new" onclick={() => (app.showNewInstance = true)}>
       <Icon name="plus" size={26} />
-      <span>Nueva instancia</span>
+      <span>{t("Nueva instancia")}</span>
     </button>
   </div>
 </section>

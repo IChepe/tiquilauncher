@@ -4,6 +4,7 @@
   import FrogMark from "./FrogMark.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { DONATE_URL } from "$lib/links";
+  import { t } from "$lib/i18n.svelte";
 
   const items: { view: View; label: string; icon: IconName }[] = [
     { view: "home", label: "Inicio", icon: "home" },
@@ -22,21 +23,21 @@
   <div class="logo" title="TiquiLauncher"><FrogMark size={28} /></div>
   <div class="gap"></div>
   {#each items as item (item.view)}
-    <button class="nav" class:active={isActive(item.view)} title={item.label} onclick={() => (app.view = item.view)}>
+    <button class="nav" class:active={isActive(item.view)} title={t(item.label)} onclick={() => (app.view = item.view)}>
       <Icon name={item.icon} size={20} />
     </button>
   {/each}
-  <button class="nav" title="Nueva instancia" onclick={() => (app.showNewInstance = true)}>
+  <button class="nav" title={t("Nueva instancia")} onclick={() => (app.showNewInstance = true)}>
     <Icon name="plus" size={20} />
   </button>
 
   <div class="spacer"></div>
 
-  <button class="nav" class:active={app.view === "settings"} title="Ajustes" onclick={() => (app.view = "settings")}>
+  <button class="nav" class:active={app.view === "settings"} title={t("Ajustes")} onclick={() => (app.view = "settings")}>
     <Icon name="sliders" size={20} />
   </button>
   <div class="account-wrap">
-    <button class="avatar" class:guest={!app.account} title={app.account ? app.account.name : "Iniciar sesión"} onclick={() => (menu = !menu)}>
+    <button class="avatar" class:guest={!app.account} title={app.account ? app.account.name : t("Iniciar sesión")} onclick={() => (menu = !menu)}>
       {app.account ? app.account.name.slice(0, 1).toUpperCase() : "?"}
     </button>
     {#if menu}
@@ -44,18 +45,18 @@
         {#if app.account}
           <div class="who">
             <strong>{app.account.name}</strong>
-            <small>Cuenta de Microsoft · Premium</small>
+            <small>{t("Cuenta de Microsoft · Premium")}</small>
           </div>
-          <button onclick={() => { menu = false; app.view = "skins"; }}><Icon name="shirt" size={16} /> Cambiar skin</button>
-          <button onclick={() => { menu = false; openUrl(DONATE_URL); }}><Icon name="heart" size={16} /> Invita a comer al creador</button>
-          <button class="danger" onclick={() => { menu = false; app.logout(); }}><Icon name="logout" size={16} /> Cerrar sesión</button>
+          <button onclick={() => { menu = false; app.view = "skins"; }}><Icon name="shirt" size={16} /> {t("Cambiar skin")}</button>
+          <button onclick={() => { menu = false; openUrl(DONATE_URL); }}><Icon name="heart" size={16} /> {t("Invita a comer al creador")}</button>
+          <button class="danger" onclick={() => { menu = false; app.logout(); }}><Icon name="logout" size={16} /> {t("Cerrar sesión")}</button>
         {:else}
           <div class="who">
-            <strong>Sin sesión</strong>
-            <small>Inicia sesión para poder jugar</small>
+            <strong>{t("Sin sesión")}</strong>
+            <small>{t("Inicia sesión para poder jugar")}</small>
           </div>
-          <button class="accent" onclick={() => { menu = false; app.showLogin = true; }}><Icon name="logout" size={16} /> Iniciar sesión con Microsoft</button>
-          <button onclick={() => { menu = false; openUrl(DONATE_URL); }}><Icon name="heart" size={16} /> Invita a comer al creador</button>
+          <button class="accent" onclick={() => { menu = false; app.showLogin = true; }}><Icon name="logout" size={16} /> {t("Iniciar sesión con Microsoft")}</button>
+          <button onclick={() => { menu = false; openUrl(DONATE_URL); }}><Icon name="heart" size={16} /> {t("Invita a comer al creador")}</button>
         {/if}
       </div>
     {/if}

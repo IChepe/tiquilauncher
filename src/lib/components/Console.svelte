@@ -15,18 +15,19 @@
     if (/WARN/.test(line)) return "warn";
     return "";
   }
+  import { t } from "$lib/i18n.svelte";
 </script>
 
 <div class="console">
   <header>
-    <span><Icon name="terminal" size={15} /> Consola {app.selected ? `· ${app.selected.name}` : ""}</span>
-    <button class="btn icon" aria-label="Cerrar consola" onclick={() => (app.consoleOpen = false)}><Icon name="x" size={14} /></button>
+    <span><Icon name="terminal" size={15} /> {t("Consola")} {app.selected ? `· ${app.selected.name}` : ""}</span>
+    <button class="btn icon" aria-label={t("Cerrar consola")} onclick={() => (app.consoleOpen = false)}><Icon name="x" size={14} /></button>
   </header>
   <div class="lines" bind:this={box}>
     {#each lines as line, i (i)}
       <div class={level(line)}>{line}</div>
     {:else}
-      <div class="muted">Aquí aparecerá lo que imprime el juego mientras se ejecuta.</div>
+      <div class="muted">{t("Aquí aparecerá lo que imprime el juego mientras se ejecuta.")}</div>
     {/each}
   </div>
 </div>

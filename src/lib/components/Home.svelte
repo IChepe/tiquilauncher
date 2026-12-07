@@ -6,6 +6,7 @@
   import InstanceIcon from "./InstanceIcon.svelte";
   import PlayButton from "./PlayButton.svelte";
   import FrogMark from "./FrogMark.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   const sel = $derived(app.selected);
   const row = $derived(app.instances.slice(0, 4));
@@ -13,14 +14,14 @@
   const featuredKind = $derived(sel && sel.loader !== "vanilla" ? "mod" : "modpack");
 
   function ago(ms?: number | null) {
-    if (!ms) return "todavía sin jugar";
+    if (!ms) return t("todavía sin jugar");
     const min = Math.round((Date.now() - ms) / 60000);
-    if (min < 1) return "hace un momento";
-    if (min < 60) return `hace ${min} min`;
+    if (min < 1) return t("hace un momento");
+    if (min < 60) return t("hace {n} min", { n: min });
     const h = Math.round(min / 60);
-    if (h < 24) return `hace ${h} ${h === 1 ? "hora" : "horas"}`;
+    if (h < 24) return h === 1 ? t("hace 1 hora") : t("hace {n} horas", { n: h });
     const d = Math.round(h / 24);
-    return `hace ${d} ${d === 1 ? "día" : "días"}`;
+    return d === 1 ? t("hace 1 día") : t("hace {n} días", { n: d });
   }
 
   let modCount = $state<number | null>(null);
@@ -32,7 +33,7 @@
   const chip = $derived.by(() => {
     if (!sel) return "";
     const parts = [sel.loader === "vanilla" ? "Vanilla" : `${loaderName(sel.loader)} ${(sel.loaderVersion ?? "").split(".").slice(0, 2).join(".")}`.trim()];
-    if (modCount !== null) parts.push(`${modCount} mods`);
+    if (modCount !== null) parts.push(modCount === 1 ? t("1 mod") : t("{n} mods", { n: modCount }));
     else parts.push(sel.version);
     parts.push(`${Math.round(app.settings.ramMb / 1024)} GB RAM`);
     return parts.join(" · ");
@@ -54,21 +55,21 @@
   <div class="hero">
     <HeroArt theme={app.settings.theme} animated={app.settings.animations} />
     <div class="text">
-      <p class="eyebrow">{app.theme.eyebrow}<FrogMark size={19} /></p>
+      <p class="eyebrow">{t(app.theme.eyebrow)}<FrogMark size={19} /></p>
       <h1>{app.theme.greeting(app.playerName)}</h1>
       {#if sel}
-        <p class="sub">Última partida: {sel.name} · {sel.version} {loaderName(sel.loader)} · {ago(sel.lastPlayed)}</p>
+        <p class="sub">{t("Última partida:")} {sel.name} · {sel.version} {loaderName(sel.loader)} · {ago(sel.lastPlayed)}</p>
         <div class="gap"></div>
         <div class="actions">
           <PlayButton instance={sel} big />
-          <button class="secondary" onclick={() => (app.view = "instances")}>Mis instancias</button>
+          <button class="secondary" onclick={() => (app.view = "instances")}>{t("Mis instancias")}</button>
         </div>
       {:else}
-        <p class="sub">Crea tu primera instancia o instala un modpack para empezar.</p>
+        <p class="sub">{t("Crea tu primera instancia o instala un modpack para empezar.")}</p>
         <div class="gap"></div>
         <div class="actions">
-          <button class="primary" onclick={() => (app.showNewInstance = true)}><Icon name="plus" size={18} /> NUEVA INSTANCIA</button>
-          <button class="secondary" onclick={() => app.browse("modpack", null)}>Ver modpacks</button>
+          <button class="primary" onclick={() => (app.showNewInstance = true)}><Icon name="plus" size={18} /> {t("NUEVA INSTANCIA")}</button>
+          <button class="secondary" onclick={() => app.browse("modpack", null)}>{t("Ver modpacks")}</button>
         </div>
       {/if}
     </div>
@@ -79,8 +80,8 @@
 
   {#if row.length}
     <div class="head">
-      <h2>Tus instancias</h2>
-      <button class="link" onclick={() => (app.view = "instances")}>Ver todas</button>
+      <h2>{t("Tus instancias")}</h2>
+      <button class="link" onclick={() => (app.view = "instances")}>{t("Ver todas")}</button>
     </div>
     <div class="row">
       {#each row as inst (inst.id)}
@@ -105,8 +106,8 @@
 
   {#if featured.length}
     <div class="head">
-      <h2>Descubrir en Modrinth</h2>
-      <button class="link" onclick={() => app.browse(featuredKind, sel?.id ?? null, "", "modrinth")}>Explorar todo</button>
+      <h2>{t("Descubrir en Modrinth")}</h2>
+      <button class="link" onclick={() => app.browse(featuredKind, sel?.id ?? null, "", "modrinth")}>{t("Explorar todo")}</button>
     </div>
     <div class="row mods">
       {#each featured as hit, i (hit.project_id)}
@@ -114,7 +115,7 @@
           <InstanceIcon name={hit.title} url={hit.icon_url} index={i + 1} size={56} />
           <div class="mod-info">
             <strong>{hit.title}</strong>
-            <small>por {hit.author}</small>
+            <small>{t("por {author}", { author: hit.author })}</small>
             <p>{hit.description}</p>
             <span class="dl"><Icon name="download" size={12} /> {formatCount(hit.downloads)}</span>
           </div>

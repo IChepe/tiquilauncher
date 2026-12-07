@@ -36,7 +36,7 @@ pub struct ContentItem {
 
 pub(crate) fn check_kind(kind: &str) -> Result<()> {
     if !KINDS.contains(&kind) {
-        bail!("Tipo de contenido desconocido: {kind}");
+        bail!(tr!("Tipo de contenido desconocido: {kind}", "Unknown content type: {kind}"));
     }
     Ok(())
 }
@@ -89,7 +89,7 @@ pub async fn search(
         ])
         .send()
         .await
-        .context("No se pudo conectar con Modrinth")?
+        .context(crate::i18n::t("No se pudo conectar con Modrinth", "Couldn't connect to Modrinth"))?
         .error_for_status()?;
     Ok(res.json().await?)
 }
@@ -116,7 +116,7 @@ pub(crate) fn save_index(inst_dir: &Path, idx: &BTreeMap<String, ContentMeta>) -
 pub(crate) fn safe_rel(p: &str) -> Result<PathBuf> {
     let path = Path::new(p);
     if p.is_empty() || !path.components().all(|c| matches!(c, Component::Normal(_))) {
-        bail!("Ruta de archivo no permitida: {p}");
+        bail!(tr!("Ruta de archivo no permitida: {p}", "File path not allowed: {p}"));
     }
     Ok(path.to_path_buf())
 }
@@ -124,7 +124,7 @@ pub(crate) fn safe_rel(p: &str) -> Result<PathBuf> {
 pub(crate) fn safe_file_name(name: &str) -> Result<String> {
     let rel = safe_rel(name)?;
     if rel.components().count() != 1 {
-        bail!("Nombre de archivo no permitido: {name}");
+        bail!(tr!("Nombre de archivo no permitido: {name}", "File name not allowed: {name}"));
     }
     Ok(name.to_string())
 }
@@ -135,20 +135,20 @@ pub(crate) fn folder_for(kind: &str, world: Option<&str>) -> Result<PathBuf> {
         "resourcepack" => PathBuf::from("resourcepacks"),
         "shader" => PathBuf::from("shaderpacks"),
         "datapack" => {
-            let w = world.ok_or_else(|| anyhow!("Elige un mundo para instalar el data pack"))?;
+            let w = world.ok_or_else(|| anyhow!(crate::i18n::t("Elige un mundo para instalar el data pack", "Pick a world to install the data pack in")))?;
             PathBuf::from("saves").join(safe_file_name(w)?).join("datapacks")
         }
-        _ => bail!("No se puede instalar este tipo aquí"),
+        _ => bail!(crate::i18n::t("No se puede instalar este tipo aquí", "This type can't be installed here")),
     })
 }
 
 fn primary_file(version: &Value) -> Result<&Value> {
-    let files = version["files"].as_array().ok_or_else(|| anyhow!("La versión no tiene archivos"))?;
+    let files = version["files"].as_array().ok_or_else(|| anyhow!(crate::i18n::t("La versión no tiene archivos", "The version has no files")))?;
     files
         .iter()
         .find(|f| f["primary"].as_bool() == Some(true))
         .or_else(|| files.first())
-        .ok_or_else(|| anyhow!("La versión no tiene archivos"))
+        .ok_or_else(|| anyhow!(crate::i18n::t("La versión no tiene archivos", "The version has no files")))
 }
 
 async fn compatible_version(project: &str, kind: &str, inst: &Instance) -> Result<Value> {
@@ -170,11 +170,10 @@ async fn compatible_version(project: &str, kind: &str, inst: &Instance) -> Resul
         .json()
         .await?;
     versions.into_iter().next().ok_or_else(|| {
-        anyhow!(
-            "No hay una versión compatible con Minecraft {} ({})",
+        anyhow!(tr!("No hay una versión compatible con Minecraft {} ({})", "There's no version compatible with Minecraft {} ({})",
             inst.version,
             loader::display_name(&inst.loader)
-        )
+        ))
     })
 }
 
@@ -190,7 +189,7 @@ pub async fn install(
 ) -> Result<Vec<String>> {
     check_kind(kind)?;
     if kind == "mod" && inst.loader == "vanilla" {
-        bail!("Esta instancia es Vanilla. Crea una instancia con Fabric, Quilt, NeoForge o Forge para usar mods.");
+        bail!(crate::i18n::t("Esta instancia es Vanilla. Crea una instancia con Fabric, Quilt, NeoForge o Forge para usar mods.", "This is a Vanilla instance. Create an instance with Fabric, Quilt, NeoForge or Forge to use mods."));
     }
     let inst_dir = instances::instance_dir(root, &inst.id)?;
     let mut idx = load_index(&inst_dir);
@@ -276,7 +275,7 @@ fn content_folder(kind: &str) -> Result<&'static str> {
         "mod" => "mods",
         "resourcepack" => "resourcepacks",
         "shader" => "shaderpacks",
-        _ => bail!("Tipo no listable"),
+        _ => bail!(crate::i18n::t("Tipo no listable", "This type can't be listed")),
     })
 }
 
@@ -360,7 +359,7 @@ pub fn list_worlds(root: &Path, inst_id: &str) -> Result<Vec<String>> {
 /// Crea una instancia nueva a partir de un modpack de Modrinth.
 pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Result<Instance> {
     let key = format!("install:{project}");
-    download::emit_progress(app, &key, "Buscando la última versión", 0, 0);
+    download::emit_progress(app, &key, crate::i18n::t("Buscando la última versión", "Looking for the latest version"), 0, 0);
     let proj: Value = fetch_json(&format!("{API}/project/{project}")).await?;
     let versions: Vec<Value> = fetch_json(&format!("{API}/project/{project}/version")).await?;
     let supported = |v: &&Value| {
@@ -371,26 +370,26 @@ pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Res
     let version = versions
         .iter()
         .find(supported)
-        .ok_or_else(|| anyhow!("Este modpack usa un cargador que TiquiLauncher todavía no soporta."))?;
+        .ok_or_else(|| anyhow!(crate::i18n::t("Este modpack usa un cargador que TiquiLauncher todavía no soporta.", "This modpack uses a mod loader TiquiLauncher doesn't support yet.")))?;
     let file = primary_file(version)?;
     let url = file["url"].as_str().unwrap_or_default();
 
-    download::emit_progress(app, &key, "Descargando modpack", 0, 0);
+    download::emit_progress(app, &key, crate::i18n::t("Descargando modpack", "Downloading modpack"), 0, 0);
     let bytes = http().get(url).send().await?.error_for_status()?.bytes().await?;
     if let Some(expected) = file["hashes"]["sha1"].as_str() {
         if download::sha1_hex(&bytes) != expected {
-            bail!("El modpack llegó dañado (hash incorrecto)");
+            bail!(crate::i18n::t("El modpack llegó dañado (hash incorrecto)", "The modpack arrived damaged (wrong hash)"));
         }
     }
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).context("Archivo .mrpack inválido")?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).context(crate::i18n::t("Archivo .mrpack inválido", "Invalid .mrpack file"))?;
     let index: Value = {
-        let mut f = zip.by_name("modrinth.index.json").context("El modpack no tiene índice")?;
+        let mut f = zip.by_name("modrinth.index.json").context(crate::i18n::t("El modpack no tiene índice", "The modpack has no index"))?;
         let mut s = String::new();
         f.read_to_string(&mut s)?;
         serde_json::from_str(&s)?
     };
     let deps = &index["dependencies"];
-    let mc = deps["minecraft"].as_str().ok_or_else(|| anyhow!("El modpack no indica la versión de Minecraft"))?;
+    let mc = deps["minecraft"].as_str().ok_or_else(|| anyhow!(crate::i18n::t("El modpack no indica la versión de Minecraft", "The modpack doesn't say which Minecraft version it uses")))?;
     let (loader_name, loader_version) = if let Some(v) = deps["fabric-loader"].as_str() {
         ("fabric", v)
     } else if let Some(v) = deps["quilt-loader"].as_str() {
@@ -400,7 +399,7 @@ pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Res
     } else if let Some(v) = deps["forge"].as_str() {
         ("forge", v)
     } else {
-        bail!("Este modpack usa un cargador que TiquiLauncher todavía no soporta.");
+        bail!(crate::i18n::t("Este modpack usa un cargador que TiquiLauncher todavía no soporta.", "This modpack uses a mod loader TiquiLauncher doesn't support yet."));
     };
 
     let name = index["name"].as_str().or(proj["title"].as_str()).unwrap_or("Modpack");
@@ -421,7 +420,7 @@ pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Res
                 continue;
             }
             let rel = safe_rel(f["path"].as_str().unwrap_or_default())?;
-            let url = f["downloads"][0].as_str().ok_or_else(|| anyhow!("Archivo sin descarga"))?;
+            let url = f["downloads"][0].as_str().ok_or_else(|| anyhow!(crate::i18n::t("Archivo sin descarga", "File without a download")))?;
             tasks.push(DlTask {
                 url: url.to_string(),
                 path: inst_dir.join(rel),
@@ -429,9 +428,9 @@ pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Res
                 size: f["fileSize"].as_u64(),
             });
         }
-        download::download_all(app, &key, "Descargando mods del modpack", tasks).await?;
+        download::download_all(app, &key, crate::i18n::t("Descargando mods del modpack", "Downloading the modpack's mods"), tasks).await?;
 
-        download::emit_progress(app, &key, "Copiando configuración", 0, 0);
+        download::emit_progress(app, &key, crate::i18n::t("Copiando configuración", "Copying configuration"), 0, 0);
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i)?;
             if entry.is_dir() {

@@ -4,6 +4,7 @@
   import { api, type Loader, type VersionEntry } from "$lib/api";
   import { app } from "$lib/state.svelte";
   import Modal from "./Modal.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   let name = $state("");
   let version = $state("");
@@ -61,21 +62,21 @@
   }
 </script>
 
-<Modal title="Nueva instancia" onclose={close} width={480}>
+<Modal title={t("Nueva instancia")} onclose={close} width={480}>
   <form id="new-inst" onsubmit={submit}>
     <label class="field">
-      <span>Nombre</span>
+      <span>{t("Nombre")}</span>
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={name} placeholder={version ? `Minecraft ${version}` : "Mi mundo"} maxlength="40" autofocus />
+      <input bind:value={name} placeholder={version ? `Minecraft ${version}` : t("Mi mundo")} maxlength="40" autofocus />
     </label>
 
     <div class="field">
-      <span>Tipo</span>
+      <span>{t("Tipo")}</span>
       <div class="loaders">
         {#each loaders as l}
           <button type="button" class="loader" class:on={loader === l.id} onclick={() => (loader = l.id)}>
             <strong>{l.label}</strong>
-            <small>{l.desc}</small>
+            <small>{t(l.desc)}</small>
           </button>
         {/each}
       </div>
@@ -83,18 +84,18 @@
 
     {#if loader === "forge" || loader === "neoforge"}
       <p class="note">
-        La primera vez que abras la instancia se instala {loader === "forge" ? "Forge" : "NeoForge"} con su instalador oficial (tarda un minuto).
+        {t("La primera vez que abras la instancia se instala {loader} con su instalador oficial (tarda un minuto).", { loader: loader === "forge" ? "Forge" : "NeoForge" })}
         {#if loader === "forge"}
-          Forge se mantiene con donaciones:
-          <button type="button" class="linkish" onclick={() => openUrl(FORGE_SUPPORT)}>apóyalos en Patreon</button>.
+          {t("Forge se mantiene con donaciones:")}
+          <button type="button" class="linkish" onclick={() => openUrl(FORGE_SUPPORT)}>{t("apóyalos en Patreon")}</button>.
         {/if}
       </p>
     {/if}
 
     <label class="field">
-      <span>Versión de Minecraft</span>
+      <span>{t("Versión de Minecraft")}</span>
       <select bind:value={version} disabled={loading}>
-        {#if loading}<option>Cargando versiones…</option>{/if}
+        {#if loading}<option>{t("Cargando versiones…")}</option>{/if}
         {#each versions as v (v.id)}
           <option value={v.id}>{v.id}{v.type === "snapshot" ? "  (snapshot)" : ""}</option>
         {/each}
@@ -103,15 +104,15 @@
 
     <label class="check">
       <input type="checkbox" bind:checked={snapshots} onchange={load} />
-      <span>Mostrar snapshots</span>
+      <span>{t("Mostrar snapshots")}</span>
     </label>
 
     {#if error}<p class="error">{error}</p>{/if}
   </form>
   {#snippet footer()}
-    <button type="button" class="btn" onclick={close}>Cancelar</button>
+    <button type="button" class="btn" onclick={close}>{t("Cancelar")}</button>
     <button type="submit" form="new-inst" class="btn primary" disabled={!version || saving || loading}>
-      {saving ? "Creando…" : "Crear instancia"}
+      {saving ? t("Creando…") : t("Crear instancia")}
     </button>
   {/snippet}
 </Modal>

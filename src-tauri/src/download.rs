@@ -48,7 +48,7 @@ pub async fn fetch_json<T: DeserializeOwned>(url: &str) -> Result<T> {
         .get(url)
         .send()
         .await
-        .with_context(|| format!("No se pudo conectar a {url}"))?
+        .with_context(|| tr!("No se pudo conectar a {url}", "Couldn't connect to {url}"))?
         .error_for_status()?;
     Ok(res.json::<T>().await?)
 }
@@ -84,7 +84,7 @@ async fn try_download(t: &DlTask) -> Result<()> {
     if let Some(expected) = &t.sha1 {
         let got = sha1_hex(&bytes);
         if !got.eq_ignore_ascii_case(expected) {
-            bail!("el archivo llegó dañado (hash incorrecto)");
+            bail!(crate::i18n::t("el archivo llegó dañado (hash incorrecto)", "the file arrived damaged (wrong hash)"));
         }
     }
     if let Some(parent) = t.path.parent() {
@@ -117,7 +117,7 @@ async fn download_one(t: &DlTask) -> Result<()> {
             }
         }
     }
-    Err(last.unwrap()).with_context(|| format!("Fallo al descargar {}", t.url))
+    Err(last.unwrap()).with_context(|| tr!("Fallo al descargar {}", "Failed to download {}", t.url))
 }
 
 pub async fn download_all(app: &AppHandle, instance: &str, stage: &str, tasks: Vec<DlTask>) -> Result<()> {

@@ -8,6 +8,7 @@
   import Modal from "./Modal.svelte";
   import SkinThumb from "./SkinThumb.svelte";
   import SkinViewer from "./SkinViewer.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   let profile = $state<SkinProfile | null>(null);
   let library = $state<LibrarySkin[]>([]);
@@ -71,7 +72,7 @@
     try {
       myCape = await api.capesSet(id);
       previewCape = null;
-      app.notify("ok", id ? "¡Capa puesta! Los jugadores con TiquiLauncher la verán." : "Capa de TiquiLauncher quitada.");
+      app.notify("ok", id ? t("¡Capa puesta! Los jugadores con TiquiLauncher la verán.") : t("Capa de TiquiLauncher quitada."));
     } catch (e) {
       app.notify("error", String(e));
     } finally {
@@ -112,11 +113,11 @@
   }
 
   async function pickFile() {
-    const path = await open({ multiple: false, filters: [{ name: "Skin de Minecraft", extensions: ["png"] }] });
+    const path = await open({ multiple: false, filters: [{ name: t("Skin de Minecraft"), extensions: ["png"] }] });
     if (typeof path !== "string") return;
     try {
       const dataUrl = await api.skinReadFile(path);
-      const file = path.split(/[\\/]/).pop()?.replace(/\.png$/i, "") ?? "Mi skin";
+      const file = path.split(/[\\/]/).pop()?.replace(/\.png$/i, "") ?? t("Mi skin");
       upload = { source: { kind: "file", path }, dataUrl, variant: await guessVariant(dataUrl), name: file, save: true };
     } catch (e) {
       app.notify("error", String(e));
@@ -183,7 +184,7 @@
     const src = u.source;
     await run(
       () => (src.kind === "file" ? api.skinUpload(src.path, u.variant, saveAs) : api.namemcApply(src.reference, u.variant, saveAs)),
-      "¡Skin cambiada! Se verá en tu próxima partida.",
+      t("¡Skin cambiada! Se verá en tu próxima partida."),
     );
     if (u.save) library = await api.skinLibrary();
   }
@@ -201,17 +202,17 @@
 {#if !app.account}
   <div class="card empty">
     <Icon name="shirt" size={34} />
-    <strong>Inicia sesión para cambiar tu skin</strong>
-    <span>Las skins y capas son de tu cuenta de Minecraft.</span>
-    <button class="btn primary" onclick={() => (app.showLogin = true)}>Iniciar sesión con Microsoft</button>
+    <strong>{t("Inicia sesión para cambiar tu skin")}</strong>
+    <span>{t("Las skins y capas son de tu cuenta de Minecraft.")}</span>
+    <button class="btn primary" onclick={() => (app.showLogin = true)}>{t("Iniciar sesión con Microsoft")}</button>
   </div>
 {:else if loading}
   <div class="empty"><span class="spinner"></span></div>
 {:else if error}
   <div class="card empty">
-    <strong>No se pudo cargar tu perfil</strong>
+    <strong>{t("No se pudo cargar tu perfil")}</strong>
     <span>{error}</span>
-    <button class="btn" onclick={load}><Icon name="refresh" size={16} /> Reintentar</button>
+    <button class="btn" onclick={load}><Icon name="refresh" size={16} /> {t("Reintentar")}</button>
   </div>
 {:else if profile}
   <section class="skins">
@@ -220,51 +221,50 @@
       <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={shownCape?.dataUrl ?? activeCape?.dataUrl ?? null} {capeAnim} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
       <div class="nameplate">
         <strong>{profile.name}</strong>
-        <small>Modelo {profile.skin?.variant === "slim" ? "delgado (Alex)" : "clásico (Steve)"}</small>
+        <small>{profile.skin?.variant === "slim" ? t("Modelo delgado (Alex)") : t("Modelo clásico (Steve)")}</small>
       </div>
     </div>
 
     <div class="side">
       <div class="card block">
-        <h2>Tu skin</h2>
-        <p class="muted">Sube un PNG de 64×64 desde tu PC.</p>
+        <h2>{t("Tu skin")}</h2>
+        <p class="muted">{t("Sube un PNG de 64×64 desde tu PC.")}</p>
         <div class="row">
-          <button class="btn primary" disabled={working} onclick={pickFile}><Icon name="upload" size={16} /> Subir skin…</button>
-          <button class="btn" disabled={working} onclick={() => run(api.skinReset, "Skin restablecida.")}><Icon name="refresh" size={16} /> Restablecer</button>
+          <button class="btn primary" disabled={working} onclick={pickFile}><Icon name="upload" size={16} /> {t("Subir skin…")}</button>
+          <button class="btn" disabled={working} onclick={() => run(api.skinReset, t("Skin restablecida."))}><Icon name="refresh" size={16} /> {t("Restablecer")}</button>
           {#if working}<span class="spinner"></span>{/if}
         </div>
       </div>
 
       <div class="card block">
-        <h2>Skins de NameMC</h2>
+        <h2>{t("Skins de NameMC")}</h2>
         <p class="muted">
-          Explora skins en NameMC y toca <b>Usar esta skin en TiquiLauncher</b>. También puedes pegar aquí el enlace de una skin
-          o el nombre de un jugador para copiar su skin.
+          {t("Explora skins en NameMC y toca")} <b>{t("Usar esta skin en TiquiLauncher")}</b>. {t("También puedes pegar aquí el enlace de una skin o el nombre de un jugador para copiar su skin.")}
         </p>
         <div class="row">
-          <button class="btn primary" onclick={openNamemc}><Icon name="compass" size={16} /> Explorar NameMC</button>
+          <button class="btn primary" onclick={openNamemc}><Icon name="compass" size={16} /> {t("Explorar NameMC")}</button>
         </div>
         <form class="row link" onsubmit={(e) => { e.preventDefault(); if (link.trim()) fromNamemc(link); }}>
-          <input bind:value={link} placeholder="Enlace de NameMC o nombre de jugador" spellcheck="false" disabled={fetching} />
+          <input bind:value={link} placeholder={t("Enlace de NameMC o nombre de jugador")} spellcheck="false" disabled={fetching} />
           <button class="btn" type="submit" disabled={fetching || !link.trim()}>
-            {#if fetching}<span class="spinner"></span>{:else}<Icon name="download" size={16} />{/if} Ver skin
+            {#if fetching}<span class="spinner"></span>{:else}<Icon name="download" size={16} />{/if} {t("Ver skin")}
           </button>
         </form>
-        <small class="credit">Skins de la comunidad de <button class="linkish" onclick={() => openUrl("https://namemc.com").catch(() => {})}>NameMC</button>. TiquiLauncher no está afiliado a NameMC.</small>
+        <small class="credit">{t("Skins de la comunidad de")} <button class="linkish" onclick={() => openUrl("https://namemc.com").catch(() => {})}>NameMC</button>. {t("TiquiLauncher no está afiliado a NameMC.")}</small>
       </div>
 
       <div class="card block">
-        <h2>Capas oficiales</h2>
+        <h2>{t("Capas oficiales")}</h2>
         {#if !profile.capes.length}
-          <p class="muted">Tu cuenta no tiene capas. Se consiguen en eventos de Minecraft (como el Minecraft Live).</p>
+          <p class="muted">{t("Tu cuenta no tiene capas. Se consiguen en eventos de Minecraft (como el Minecraft Live).")}</p>
         {:else}
           <div class="capes">
-            <button class="cape" class:on={!activeCape} disabled={working} onclick={() => run(() => api.capeSet(null), "Capa oculta.")}>
+            <button class="cape" class:on={!activeCape} disabled={working} onclick={() => run(() => api.capeSet(null), t("Capa oculta."))}>
               <div class="cape-img none"><Icon name="x" size={18} /></div>
-              <span>Sin capa</span>
+              <span>{t("Sin capa")}</span>
             </button>
             {#each profile.capes as c (c.id)}
-              <button class="cape" class:on={c.active} disabled={working} onclick={() => run(() => api.capeSet(c.id), `Capa "${c.alias}" puesta.`)}>
+              <button class="cape" class:on={c.active} disabled={working} onclick={() => run(() => api.capeSet(c.id), t("Capa \"{name}\" puesta.", { name: c.alias }))}>
                 <div class="cape-img" style:background-image="url({c.dataUrl})"></div>
                 <span>{c.alias}</span>
               </button>
@@ -274,36 +274,36 @@
       </div>
 
       <div class="card block">
-        <h2>Capas de TiquiLauncher</h2>
+        <h2>{t("Capas de TiquiLauncher")}</h2>
         <p class="muted">
-          Gratis para todos. Las ven los jugadores que usan TiquiLauncher en instancias Fabric, Quilt, NeoForge o Forge
-          {#if capeVersions.length}({capeVersions.join(", ")}){/if}. Si eliges una, se muestra en lugar de tu capa oficial.
+          {t("Gratis para todos. Las ven los jugadores que usan TiquiLauncher en instancias Fabric, Quilt, NeoForge o Forge")}
+          {#if capeVersions.length}({capeVersions.join(", ")}){/if}. {t("Si eliges una, se muestra en lugar de tu capa oficial.")}
         </p>
         {#if capeError}
           <div class="row">
-            <span class="muted">No se pudieron cargar las capas.</span>
-            <button class="btn" onclick={loadCapes}><Icon name="refresh" size={16} /> Reintentar</button>
+            <span class="muted">{t("No se pudieron cargar las capas.")}</span>
+            <button class="btn" onclick={loadCapes}><Icon name="refresh" size={16} /> {t("Reintentar")}</button>
           </div>
         {:else if !tiquiCapes.length}
           <div class="row"><span class="spinner"></span></div>
         {:else}
-          <p class="muted small">Toca una capa para verla en 3D; las animadas se mueven.</p>
+          <p class="muted small">{t("Toca una capa para verla en 3D; las animadas se mueven.")}</p>
           {#if previewing}
             <div class="preview-bar">
               <div>
                 <strong>{previewing.name}</strong>
                 <small>{[previewing.collection, previewing.series].filter(Boolean).join(" · ")}</small>
               </div>
-              <button class="btn" disabled={capeSaving} onclick={() => (previewCape = null)}>Cancelar</button>
+              <button class="btn" disabled={capeSaving} onclick={() => (previewCape = null)}>{t("Cancelar")}</button>
               <button class="btn primary" disabled={capeSaving} onclick={() => chooseCape(previewing.id)}>
-                {#if capeSaving}<span class="spinner"></span>{:else}<Icon name="check" size={16} />{/if} Ponérmela
+                {#if capeSaving}<span class="spinner"></span>{:else}<Icon name="check" size={16} />{/if} {t("Ponérmela")}
               </button>
             </div>
           {/if}
           <div class="capes">
             <button class="cape" class:on={!myCape} disabled={capeSaving} onclick={() => { previewCape = null; if (myCape) chooseCape(null); }}>
               <div class="cape-img none"><Icon name="x" size={18} /></div>
-              <span>Ninguna</span>
+              <span>{t("Ninguna")}</span>
             </button>
           </div>
           {#each collections as [name, list] (name)}
@@ -319,7 +319,7 @@
                   onclick={() => (previewCape = c.id === myCape ? null : c.id)}
                 >
                   <div class="cape-img" style:background-image="url({c.dataUrl})">
-                    {#if c.frames > 1}<span class="anim" title="Animada">▶</span>{/if}
+                    {#if c.frames > 1}<span class="anim" title={t("Animada")}>▶</span>{/if}
                   </div>
                   <span>{c.name}</span>
                 </button>
@@ -330,18 +330,18 @@
       </div>
 
       <div class="card block">
-        <h2>Mi biblioteca</h2>
+        <h2>{t("Mi biblioteca")}</h2>
         {#if !library.length}
-          <p class="muted">Las skins que subas se guardan aquí para cambiar entre ellas con un clic.</p>
+          <p class="muted">{t("Las skins que subas se guardan aquí para cambiar entre ellas con un clic.")}</p>
         {:else}
           <div class="library">
             {#each library as s (s.id)}
               <div class="lib-item">
-                <button class="lib-thumb" title="Usar {s.name}" disabled={working} onclick={() => run(() => api.skinUseLibrary(s.id), `Ahora usas "${s.name}".`)}>
+                <button class="lib-thumb" title={t("Usar {name}", { name: s.name })} disabled={working} onclick={() => run(() => api.skinUseLibrary(s.id), t("Ahora usas \"{name}\".", { name: s.name }))}>
                   <SkinThumb src={s.dataUrl} size={72} />
                 </button>
                 <span title={s.name}>{s.name}</span>
-                <button class="del" title="Quitar de la biblioteca" onclick={() => removeFromLibrary(s.id)}><Icon name="x" size={12} /></button>
+                <button class="del" title={t("Quitar de la biblioteca")} onclick={() => removeFromLibrary(s.id)}><Icon name="x" size={12} /></button>
               </div>
             {/each}
           </div>
@@ -352,34 +352,34 @@
 {/if}
 
 {#if upload}
-  <Modal title="Nueva skin" onclose={() => (upload = null)} width={560}>
+  <Modal title={t("Nueva skin")} onclose={() => (upload = null)} width={560}>
     <div class="upload">
       <div class="preview">
         <SkinViewer skin={upload.dataUrl} model={upload.variant} width={200} height={280} />
       </div>
       <div class="upload-form">
         <div class="field">
-          <span>Modelo de brazos</span>
+          <span>{t("Modelo de brazos")}</span>
           <div class="tabs">
-            <button class:active={upload.variant === "classic"} onclick={() => upload && (upload.variant = "classic")}>Clásico (Steve)</button>
-            <button class:active={upload.variant === "slim"} onclick={() => upload && (upload.variant = "slim")}>Delgado (Alex)</button>
+            <button class:active={upload.variant === "classic"} onclick={() => upload && (upload.variant = "classic")}>{t("Clásico (Steve)")}</button>
+            <button class:active={upload.variant === "slim"} onclick={() => upload && (upload.variant = "slim")}>{t("Delgado (Alex)")}</button>
           </div>
         </div>
         <label class="check">
           <input type="checkbox" bind:checked={upload.save} />
-          <span>Guardar en mi biblioteca</span>
+          <span>{t("Guardar en mi biblioteca")}</span>
         </label>
         {#if upload.save}
           <label class="field">
-            <span>Nombre</span>
+            <span>{t("Nombre")}</span>
             <input bind:value={upload.name} maxlength="32" />
           </label>
         {/if}
       </div>
     </div>
     {#snippet footer()}
-      <button class="btn" onclick={() => (upload = null)}>Cancelar</button>
-      <button class="btn primary" onclick={applyUpload}>Aplicar skin</button>
+      <button class="btn" onclick={() => (upload = null)}>{t("Cancelar")}</button>
+      <button class="btn primary" onclick={applyUpload}>{t("Aplicar skin")}</button>
     {/snippet}
   </Modal>
 {/if}

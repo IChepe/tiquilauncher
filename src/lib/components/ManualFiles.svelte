@@ -3,6 +3,7 @@
   import { app } from "$lib/state.svelte";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   const info = app.manualFiles!;
 
@@ -11,23 +12,23 @@
   }
 </script>
 
-<Modal title="Casi listo: {info.name}" onclose={close} width={520}>
+<Modal title={t("Casi listo: {name}", { name: info.name })} onclose={close} width={520}>
   <p class="muted">
-    El modpack se instaló, pero {info.files.length === 1 ? "este mod no permite" : `estos ${info.files.length} mods no permiten`}
-    descargarse desde launchers (lo decide su autor en CurseForge). Descárgalos desde su página y ponlos en la carpeta
-    <b>mods</b> de la instancia.
+    {info.files.length === 1
+      ? t("El modpack se instaló, pero este mod no permite descargarse desde launchers (lo decide su autor en CurseForge). Descárgalo desde su página y ponlo en la carpeta mods de la instancia.")
+      : t("El modpack se instaló, pero estos {n} mods no permiten descargarse desde launchers (lo decide su autor en CurseForge). Descárgalos desde su página y ponlos en la carpeta mods de la instancia.", { n: info.files.length })}
   </p>
   <ul class="files">
     {#each info.files as f}
       <li>
         <span>{f.name}</span>
-        {#if f.url}<button class="btn sm" onclick={() => openUrl(f.url)}><Icon name="external" size={13} /> Abrir</button>{/if}
+        {#if f.url}<button class="btn sm" onclick={() => openUrl(f.url)}><Icon name="external" size={13} /> {t("Abrir")}</button>{/if}
       </li>
     {/each}
   </ul>
   {#snippet footer()}
-    <button class="btn" onclick={() => app.openFolder(info.instance)}><Icon name="folder" size={15} /> Abrir carpeta</button>
-    <button class="btn primary" onclick={close}>Entendido</button>
+    <button class="btn" onclick={() => app.openFolder(info.instance)}><Icon name="folder" size={15} /> {t("Abrir carpeta")}</button>
+    <button class="btn primary" onclick={close}>{t("Entendido")}</button>
   {/snippet}
 </Modal>
 

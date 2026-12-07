@@ -9,6 +9,7 @@
     children,
     footer,
   }: { title: string; width?: number; onclose: () => void; children: Snippet; footer?: Snippet } = $props();
+  import { t } from "$lib/i18n.svelte";
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && onclose()} />
@@ -17,7 +18,7 @@
   <div class="modal" style:width="{width}px" role="dialog" aria-label={title}>
     <header>
       <h2>{title}</h2>
-      <button class="btn icon" onclick={onclose} aria-label="Cerrar"><Icon name="x" size={16} /></button>
+      <button class="btn icon" onclick={onclose} aria-label={t("Cerrar")}><Icon name="x" size={16} /></button>
     </header>
     <div class="body">{@render children()}</div>
     {#if footer}<footer>{@render footer()}</footer>{/if}

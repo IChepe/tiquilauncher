@@ -44,7 +44,7 @@ impl Pick {
         let pick = match r.split_once(':') {
             Some(("skin", h)) if is_hash(h) => Pick::Skin(h.to_string()),
             Some(("player", p)) if is_player(p) => Pick::Player(p.to_string()),
-            _ => bail!("Skin inválida"),
+            _ => bail!(crate::i18n::t("Skin inválida", "Invalid skin")),
         };
         Ok(pick)
     }
@@ -89,21 +89,21 @@ fn pick_from_path(path: &str) -> Option<Pick> {
 pub fn parse_link(input: &str) -> Result<Pick> {
     let input = input.trim();
     if input.is_empty() {
-        bail!("Pega el enlace de una skin de NameMC");
+        bail!(crate::i18n::t("Pega el enlace de una skin de NameMC", "Paste a NameMC skin link"));
     }
     if input.contains('/') {
         let with_scheme = if input.contains("://") { input.to_string() } else { format!("https://{input}") };
-        let url = Url::parse(&with_scheme).map_err(|_| anyhow!("Ese enlace no es válido"))?;
+        let url = Url::parse(&with_scheme).map_err(|_| anyhow!(crate::i18n::t("Ese enlace no es válido", "That link isn't valid")))?;
         if !url.host_str().is_some_and(is_namemc_host) {
-            bail!("El enlace tiene que ser de namemc.com");
+            bail!(crate::i18n::t("El enlace tiene que ser de namemc.com", "The link has to be from namemc.com"));
         }
         return pick_from_path(url.path())
-            .ok_or_else(|| anyhow!("Ese enlace no es de una skin ni de un jugador (ábrela en NameMC y copia su dirección)"));
+            .ok_or_else(|| anyhow!(crate::i18n::t("Ese enlace no es de una skin ni de un jugador (ábrela en NameMC y copia su dirección)", "That link isn't a skin or a player (open it on NameMC and copy its address)")));
     }
     if is_player(input) {
         return Ok(Pick::Player(input.to_ascii_lowercase()));
     }
-    bail!("Pega el enlace de una skin de NameMC o el nombre de un jugador")
+    bail!(crate::i18n::t("Pega el enlace de una skin de NameMC o el nombre de un jugador", "Paste a NameMC skin link or a player name"))
 }
 
 #[derive(Serialize)]
@@ -120,14 +120,14 @@ pub struct NamemcSkin {
 async fn get_bytes(url: &str) -> Result<Vec<u8>> {
     let res = http().get(url).send().await?;
     if res.status() == reqwest::StatusCode::NOT_FOUND {
-        bail!("No se encontró esa skin");
+        bail!(crate::i18n::t("No se encontró esa skin", "That skin wasn't found"));
     }
     if !res.status().is_success() {
-        bail!("El servidor respondió con un error ({})", res.status());
+        bail!(tr!("El servidor respondió con un error ({})", "The server answered with an error ({})", res.status()));
     }
     let bytes = res.bytes().await?;
     if bytes.len() > 64 * 1024 {
-        bail!("La skin descargada pesa demasiado");
+        bail!(crate::i18n::t("La skin descargada pesa demasiado", "The downloaded skin is too large"));
     }
     validate_png(&bytes)?;
     Ok(bytes.to_vec())
@@ -140,14 +140,14 @@ async fn player_skin(player: &str) -> Result<(Vec<u8>, String, String)> {
     } else {
         let res = http().get(format!("https://api.mojang.com/users/profiles/minecraft/{player}")).send().await?;
         if res.status() == reqwest::StatusCode::NOT_FOUND || res.status() == reqwest::StatusCode::NO_CONTENT {
-            bail!("No existe ningún jugador llamado \"{player}\"");
+            bail!(tr!("No existe ningún jugador llamado \"{player}\"", "There's no player called \"{player}\""));
         }
         let v: Value = res.error_for_status()?.json().await?;
-        v["id"].as_str().context("Respuesta inesperada de Mojang")?.to_string()
+        v["id"].as_str().context(crate::i18n::t("Respuesta inesperada de Mojang", "Unexpected response from Mojang"))?.to_string()
     };
     let res = http().get(format!("https://sessionserver.mojang.com/session/minecraft/profile/{id}")).send().await?;
     if !res.status().is_success() {
-        bail!("No se encontró ese jugador");
+        bail!(crate::i18n::t("No se encontró ese jugador", "That player wasn't found"));
     }
     let profile: Value = res.json().await?;
     let name = profile["name"].as_str().unwrap_or(player).to_string();
@@ -155,13 +155,13 @@ async fn player_skin(player: &str) -> Result<(Vec<u8>, String, String)> {
         .as_array()
         .and_then(|a| a.iter().find(|p| p["name"] == "textures"))
         .and_then(|p| p["value"].as_str())
-        .context("Ese jugador no tiene skin")?;
+        .context(crate::i18n::t("Ese jugador no tiene skin", "That player has no skin"))?;
     let textures: Value = serde_json::from_slice(&base64::engine::general_purpose::STANDARD.decode(encoded)?)?;
     let skin = &textures["textures"]["SKIN"];
-    let url = skin["url"].as_str().context("Ese jugador usa la skin por defecto")?;
+    let url = skin["url"].as_str().context(crate::i18n::t("Ese jugador usa la skin por defecto", "That player uses the default skin"))?;
     let url = url.replace("http://", "https://");
     if !url.starts_with("https://textures.minecraft.net/") {
-        bail!("Textura con dirección inesperada");
+        bail!(crate::i18n::t("Textura con dirección inesperada", "Texture with an unexpected address"));
     }
     let variant = if skin["metadata"]["model"] == "slim" { "slim" } else { "classic" };
     Ok((get_bytes(&url).await?, variant.to_string(), name))
@@ -172,11 +172,11 @@ pub async fn download(pick: &Pick) -> Result<(Vec<u8>, Option<String>, String)> 
     match pick {
         Pick::Skin(h) => {
             let bytes = get_bytes(&format!("https://s.namemc.com/i/{h}.png")).await?;
-            Ok((bytes, None, "Skin de NameMC".into()))
+            Ok((bytes, None, crate::i18n::t("Skin de NameMC", "NameMC skin").into()))
         }
         Pick::Player(p) => {
             let (bytes, variant, name) = player_skin(p).await?;
-            Ok((bytes, Some(variant), format!("Skin de {name}")))
+            Ok((bytes, Some(variant), tr!("Skin de {name}", "{name}'s skin")))
         }
     }
 }

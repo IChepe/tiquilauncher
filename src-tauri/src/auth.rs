@@ -26,8 +26,9 @@ const TOKEN_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0
 const MC_API: &str = "https://api.minecraftservices.com";
 const KEYRING_SERVICE: &str = "TiquiLauncher";
 
-pub const NOT_OWNED: &str =
-    "Esta cuenta no tiene Minecraft: Java Edition. TiquiLauncher es solo para cuentas con el juego comprado.";
+pub fn not_owned() -> &'static str {
+    crate::i18n::t("Esta cuenta no tiene Minecraft: Java Edition. TiquiLauncher es solo para cuentas con el juego comprado.", "This account doesn't own Minecraft: Java Edition. TiquiLauncher only works with accounts that bought the game.")
+}
 
 pub fn client_id() -> String {
     option_env!("TIQUI_MS_CLIENT_ID")
@@ -96,7 +97,7 @@ fn store_refresh(token: &str) -> Result<()> {
 fn load_refresh() -> Result<String> {
     let n: usize = entry("refresh.count")?
         .get_password()
-        .context("No hay una sesión guardada")?
+        .context(crate::i18n::t("No hay una sesión guardada", "There's no saved session"))?
         .parse()?;
     let mut out = String::new();
     for i in 0..n {
@@ -145,7 +146,7 @@ fn ms_error(v: &Value) -> String {
     v["error_description"]
         .as_str()
         .or(v["error"].as_str())
-        .unwrap_or("error desconocido")
+        .unwrap_or(crate::i18n::t("error desconocido", "unknown error"))
         .lines()
         .next()
         .unwrap_or("")
@@ -172,13 +173,13 @@ async fn minecraft_token(app: Option<&AppHandle>, ms_access: &str) -> Result<(St
         .send()
         .await?
         .error_for_status()
-        .context("Xbox Live rechazó el inicio de sesión")?
+        .context(crate::i18n::t("Xbox Live rechazó el inicio de sesión", "Xbox Live rejected the sign-in"))?
         .json()
         .await?;
-    let xbl_token = xbl["Token"].as_str().ok_or_else(|| anyhow!("Respuesta de Xbox inválida"))?;
+    let xbl_token = xbl["Token"].as_str().ok_or_else(|| anyhow!(crate::i18n::t("Respuesta de Xbox inválida", "Invalid response from Xbox")))?;
     let uhs = xbl["DisplayClaims"]["xui"][0]["uhs"]
         .as_str()
-        .ok_or_else(|| anyhow!("Respuesta de Xbox inválida"))?
+        .ok_or_else(|| anyhow!(crate::i18n::t("Respuesta de Xbox inválida", "Invalid response from Xbox")))?
         .to_string();
 
     let res = http()
@@ -194,21 +195,17 @@ async fn minecraft_token(app: Option<&AppHandle>, ms_access: &str) -> Result<(St
     if res.status().as_u16() == 401 {
         let v: Value = res.json().await.unwrap_or_default();
         match v["XErr"].as_u64() {
-            Some(2148916233) => bail!(
-                "Esta cuenta de Microsoft no tiene perfil de Xbox. Entra una vez a xbox.com para crearlo y vuelve a intentar."
-            ),
-            Some(2148916235) => bail!("Xbox Live no está disponible en el país de esta cuenta."),
+            Some(2148916233) => bail!(crate::i18n::t("Esta cuenta de Microsoft no tiene perfil de Xbox. Entra una vez a xbox.com para crearlo y vuelve a intentar.", "This Microsoft account has no Xbox profile. Sign in once at xbox.com to create it and try again.")),
+            Some(2148916235) => bail!(crate::i18n::t("Xbox Live no está disponible en el país de esta cuenta.", "Xbox Live isn't available in this account's country.")),
             Some(2148916236) | Some(2148916237) => {
-                bail!("La cuenta necesita verificación de edad. Complétala en xbox.com.")
+                bail!(crate::i18n::t("La cuenta necesita verificación de edad. Complétala en xbox.com.", "The account needs age verification. Complete it at xbox.com."))
             }
-            Some(2148916238) => bail!(
-                "Es una cuenta de menor de edad: un adulto debe agregarla a un grupo familiar de Microsoft."
-            ),
-            _ => bail!("Xbox rechazó la cuenta (XSTS)."),
+            Some(2148916238) => bail!(crate::i18n::t("Es una cuenta de menor de edad: un adulto debe agregarla a un grupo familiar de Microsoft.", "This is a child account: an adult must add it to a Microsoft family group.")),
+            _ => bail!(crate::i18n::t("Xbox rechazó la cuenta (XSTS).", "Xbox rejected the account (XSTS).")),
         }
     }
     let xsts: Value = res.error_for_status()?.json().await?;
-    let xsts_token = xsts["Token"].as_str().ok_or_else(|| anyhow!("Respuesta XSTS inválida"))?;
+    let xsts_token = xsts["Token"].as_str().ok_or_else(|| anyhow!(crate::i18n::t("Respuesta XSTS inválida", "Invalid XSTS response")))?;
 
     if let Some(app) = app {
         emit(app, "minecraft", None, None);
@@ -223,25 +220,22 @@ async fn minecraft_token(app: Option<&AppHandle>, ms_access: &str) -> Result<(St
         let body = res.text().await.unwrap_or_default();
         eprintln!("[login] Minecraft respondió 403: {body}");
         if body.contains("Invalid app registration") {
-            bail!(
-                "Mojang todavía no aprobó esta app para usar la API de Minecraft. \
-                 Revisa la guía docs/AZURE.md (paso \"Pedir acceso a Mojang\")."
-            );
+            bail!(crate::i18n::t("Mojang todavía no aprobó esta app para usar la API de Minecraft. Revisa la guía docs/AZURE.md (paso \"Pedir acceso a Mojang\").", "Mojang hasn't approved this app for the Minecraft API yet. See the docs/AZURE.md guide (step \"Pedir acceso a Mojang\")."));
         }
         let reason = serde_json::from_str::<Value>(&body)
             .ok()
             .and_then(|v| v["errorMessage"].as_str().or(v["error"].as_str()).map(String::from))
-            .unwrap_or_else(|| "sin detalles".into());
-        bail!("Minecraft rechazó el inicio de sesión (403): {reason}");
+            .unwrap_or_else(|| crate::i18n::t("sin detalles", "no details").into());
+        bail!(tr!("Minecraft rechazó el inicio de sesión (403): {reason}", "Minecraft rejected the sign-in (403): {reason}"));
     }
     let mc: Value = res
         .error_for_status()
-        .context("Minecraft rechazó el inicio de sesión")?
+        .context(crate::i18n::t("Minecraft rechazó el inicio de sesión", "Minecraft rejected the sign-in"))?
         .json()
         .await?;
     let token = mc["access_token"]
         .as_str()
-        .ok_or_else(|| anyhow!("Respuesta de Minecraft inválida"))?
+        .ok_or_else(|| anyhow!(crate::i18n::t("Respuesta de Minecraft inválida", "Invalid response from Minecraft")))?
         .to_string();
     Ok((token, mc["expires_in"].as_u64().unwrap_or(3600)))
 }
@@ -254,15 +248,15 @@ pub async fn fetch_profile(token: &str) -> Result<Value> {
         .send()
         .await?;
     if res.status().as_u16() == 404 {
-        bail!(NOT_OWNED);
+        bail!(not_owned());
     }
     Ok(res.error_for_status()?.json().await?)
 }
 
 fn account_from_profile(p: &Value) -> Result<Account> {
     Ok(Account {
-        uuid: p["id"].as_str().ok_or_else(|| anyhow!("Perfil inválido"))?.to_string(),
-        name: p["name"].as_str().ok_or_else(|| anyhow!("Perfil inválido"))?.to_string(),
+        uuid: p["id"].as_str().ok_or_else(|| anyhow!(crate::i18n::t("Perfil inválido", "Invalid profile")))?.to_string(),
+        name: p["name"].as_str().ok_or_else(|| anyhow!(crate::i18n::t("Perfil inválido", "Invalid profile")))?.to_string(),
     })
 }
 
@@ -277,7 +271,7 @@ async fn finish_login(
     let profile = fetch_profile(&token).await?;
     let account = account_from_profile(&profile)?;
     if let Some(r) = refresh {
-        store_refresh(r).context("No se pudo guardar la sesión en el almacén seguro")?;
+        store_refresh(r).context(crate::i18n::t("No se pudo guardar la sesión en el almacén seguro", "Couldn't save the session in the secure store"))?;
     }
     save_account(root, &account)?;
     let session = McSession {
@@ -305,20 +299,14 @@ pub async fn start(app: AppHandle, auth: std::sync::Arc<AuthState>, root: PathBu
     if v.get("error").is_some() {
         let desc = ms_error(&v);
         if desc.contains("AADSTS70002") {
-            bail!(
-                "La app de Azure no tiene activado \"Permitir flujos de cliente público\". \
-                 Actívalo en Azure → tu app → Autenticación (ver docs/AZURE.md, paso 3)."
-            );
+            bail!(crate::i18n::t("La app de Azure no tiene activado \"Permitir flujos de cliente público\". Actívalo en Azure → tu app → Autenticación (ver docs/AZURE.md, paso 3).", "The Azure app doesn't have \"Allow public client flows\" enabled. Turn it on in Azure → your app → Authentication (see docs/AZURE.md, step 3)."));
         }
         if desc.contains("AADSTS700016") || desc.contains("AADSTS50020") {
-            bail!(
-                "La app de Azure no acepta cuentas personales de Microsoft. \
-                 Debe permitir \"Cuentas de Microsoft personales\" (ver docs/AZURE.md, paso 2)."
-            );
+            bail!(crate::i18n::t("La app de Azure no acepta cuentas personales de Microsoft. Debe permitir \"Cuentas de Microsoft personales\" (ver docs/AZURE.md, paso 2).", "The Azure app doesn't accept personal Microsoft accounts. It must allow \"Personal Microsoft accounts\" (see docs/AZURE.md, step 2)."));
         }
         bail!("Microsoft: {desc}");
     }
-    let device_code = v["device_code"].as_str().ok_or_else(|| anyhow!("Respuesta inválida"))?.to_string();
+    let device_code = v["device_code"].as_str().ok_or_else(|| anyhow!(crate::i18n::t("Respuesta inválida", "Invalid response")))?.to_string();
     let code = DeviceCode {
         user_code: v["user_code"].as_str().unwrap_or_default().to_string(),
         verification_uri: v["verification_uri"]
@@ -339,7 +327,7 @@ pub async fn start(app: AppHandle, auth: std::sync::Arc<AuthState>, root: PathBu
                 return; // cancelado o reemplazado
             }
             if Instant::now() > deadline {
-                emit(&app, "error", Some("El código expiró. Inténtalo de nuevo.".into()), None);
+                emit(&app, "error", Some(crate::i18n::t("El código expiró. Inténtalo de nuevo.", "The code expired. Try again.").into()), None);
                 return;
             }
             let res = http()
@@ -362,7 +350,7 @@ pub async fn start(app: AppHandle, auth: std::sync::Arc<AuthState>, root: PathBu
                     continue;
                 }
                 Some("authorization_declined") => {
-                    emit(&app, "error", Some("Cancelaste el inicio de sesión.".into()), None);
+                    emit(&app, "error", Some(crate::i18n::t("Cancelaste el inicio de sesión.", "You cancelled the sign-in.").into()), None);
                     return;
                 }
                 Some(_) => {
@@ -394,7 +382,7 @@ pub async fn session(auth: &AuthState, root: &Path) -> Result<McSession> {
             return Ok(s);
         }
     }
-    let refresh = load_refresh().context("Inicia sesión con tu cuenta de Microsoft")?;
+    let refresh = load_refresh().context(crate::i18n::t("Inicia sesión con tu cuenta de Microsoft", "Sign in with your Microsoft account"))?;
     let cid = client_id();
     let v: Value = http()
         .post(TOKEN_URL)
@@ -409,7 +397,7 @@ pub async fn session(auth: &AuthState, root: &Path) -> Result<McSession> {
         .json()
         .await?;
     if v.get("error").is_some() {
-        bail!("Tu sesión expiró. Vuelve a iniciar sesión con Microsoft.");
+        bail!(crate::i18n::t("Tu sesión expiró. Vuelve a iniciar sesión con Microsoft.", "Your session expired. Sign in with Microsoft again."));
     }
     let access = v["access_token"].as_str().unwrap_or_default().to_string();
     let new_refresh = v["refresh_token"].as_str().map(String::from);

@@ -2,24 +2,27 @@
   import { app } from "$lib/state.svelte";
   import FrogMark from "./FrogMark.svelte";
   import Icon from "./Icon.svelte";
+  import { i18n, t } from "$lib/i18n.svelte";
 
   const u = $derived(app.update!);
-  // Solo las primeras líneas de las notas de la versión.
-  const notes = $derived(
-    u.notes
-      .split("\n")
+  // Solo las primeras líneas de las notas de la versión (en inglés, las de la sección "English").
+  const notes = $derived.by(() => {
+    let lines = u.notes.split("\n");
+    const en = lines.findIndex((l) => /^#+\s*english/i.test(l.trim()));
+    if (i18n.lang === "en" && en >= 0) lines = lines.slice(en + 1);
+    return lines
       .map((l) => l.replace(/^[#>*\-\s]+/, "").trim())
       .filter((l) => l && !/^(español|english|descarga|download)/i.test(l))
-      .slice(0, 3),
-  );
+      .slice(0, 3);
+  });
 </script>
 
 <aside class="update" role="status">
   <div class="logo"><FrogMark size={26} /></div>
   <div class="body">
-    <strong>¡Hay una versión nueva! <span class="ver">{u.version}</span></strong>
+    <strong>{t("¡Hay una versión nueva!")} <span class="ver">{u.version}</span></strong>
     {#if u.status === "downloading"}
-      <span class="muted">Descargando{u.pct !== null ? ` ${u.pct}%` : "…"} — el launcher se va a reiniciar solo.</span>
+      <span class="muted">{t("Descargando")}{u.pct !== null ? ` ${u.pct}%` : "…"} — {t("el launcher se va a reiniciar solo.")}</span>
       <div class="bar"><div class="fill" class:indeterminate={u.pct === null} style:width="{u.pct ?? 100}%"></div></div>
     {:else}
       {#if notes.length}
@@ -27,13 +30,13 @@
           {#each notes as n}<li>{n}</li>{/each}
         </ul>
       {:else}
-        <span class="muted">Actualiza TiquiLauncher {app.info.version} → {u.version}.</span>
+        <span class="muted">{t("Actualiza TiquiLauncher {from} → {to}.", { from: app.info.version, to: u.version })}</span>
       {/if}
       <div class="actions">
         <button class="btn primary sm" onclick={() => app.installUpdate()}>
-          <Icon name="download" size={14} /> {u.status === "error" ? "Reintentar" : "Actualizar ahora"}
+          <Icon name="download" size={14} /> {u.status === "error" ? t("Reintentar") : t("Actualizar ahora")}
         </button>
-        <button class="btn sm" onclick={() => (app.updateDismissed = true)}>Más tarde</button>
+        <button class="btn sm" onclick={() => (app.updateDismissed = true)}>{t("Más tarde")}</button>
       </div>
     {/if}
   </div>

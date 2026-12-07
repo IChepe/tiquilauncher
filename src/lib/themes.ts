@@ -1,5 +1,7 @@
 // Los 4 temas ticos diseñados en Figma.
 
+import { t } from "./i18n.svelte";
+
 export type ThemeId = "bosque" | "carreta" | "tricolor" | "arenal";
 
 export type Theme = {
@@ -69,7 +71,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     font: '"Outfit"',
     dark: true,
     eyebrow: "MONTEVERDE · BOSQUE NUBOSO",
-    greeting: (n) => `¡Pura vida, ${n}!`,
+    greeting: (n) => t("¡Pura vida, {name}!", { name: n }),
     icons: [["#3ddc84", "#15803d"], ["#22d3ee", "#0e7490"], ["#a3e635", "#4d7c0f"], ["#fbbf24", "#b45309"]],
     vars: {
       bg: "#0d1411", rail: "#0a100d", surface: "#131c17", "surface-2": "#1b2720", "surface-3": "#24342b",
@@ -89,7 +91,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     font: '"Bricolage Grotesque"',
     dark: true,
     eyebrow: "SARCHÍ · ARTESANÍA TICA",
-    greeting: (n) => `¡Qué buena nota, ${n}!`,
+    greeting: (n) => t("¡Qué buena nota, {name}!", { name: n }),
     icons: [["#f6c945", "#d97706"], ["#ef4444", "#991b1b"], ["#3b82f6", "#1e3a8a"], ["#f08a24", "#c2410c"]],
     vars: {
       bg: "#170e0b", rail: "#120a08", surface: "#21140f", "surface-2": "#2e1c15", "surface-3": "#3b261d",
@@ -109,7 +111,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     font: '"Plus Jakarta Sans"',
     dark: false,
     eyebrow: "COSTA RICA · PURA VIDA",
-    greeting: (n) => `¡Pura vida, ${n}!`,
+    greeting: (n) => t("¡Pura vida, {name}!", { name: n }),
     icons: [["#d5203a", "#8f1023"], ["#1f4fa3", "#0b1f4b"], ["#3b82f6", "#1d4ed8"], ["#ef4058", "#be123c"]],
     vars: {
       bg: "#f4f6fb", rail: "#ffffff", surface: "#ffffff", "surface-2": "#eef1f8", "surface-3": "#e3e8f2",
@@ -131,7 +133,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     font: '"Sora"',
     dark: true,
     eyebrow: "LA FORTUNA · VOLCÁN ARENAL",
-    greeting: (n) => `¡Upe! Bienvenido, ${n}`,
+    greeting: (n) => t("¡Upe! Bienvenido, {name}", { name: n }),
     icons: [["#ff7a3d", "#c2410c"], ["#c084fc", "#7e22ce"], ["#ffb45e", "#d97706"], ["#f472b6", "#be185d"]],
     vars: {
       bg: "#120b17", rail: "#0e0812", surface: "#1b1222", "surface-2": "#28192f", "surface-3": "#33223d",

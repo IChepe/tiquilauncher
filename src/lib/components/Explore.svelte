@@ -3,6 +3,7 @@
   import { api, loaderName, type ContentKind, type ProjectHit } from "$lib/api";
   import Icon from "./Icon.svelte";
   import ProjectCard from "./ProjectCard.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   const kinds: { kind: ContentKind; label: string }[] = [
     { kind: "mod", label: "Mods" },
@@ -93,10 +94,10 @@
   <div class="bar">
     <div class="tabs kinds">
       {#each kinds as k}
-        <button class:active={app.explore.kind === k.kind} onclick={() => (app.explore.kind = k.kind)}>{k.label}</button>
+        <button class:active={app.explore.kind === k.kind} onclick={() => (app.explore.kind = k.kind)}>{t(k.label)}</button>
       {/each}
     </div>
-    <div class="tabs sources" role="group" aria-label="Fuente">
+    <div class="tabs sources" role="group" aria-label={t("Fuente")}>
       <button class:active={app.explore.source === "modrinth"} onclick={() => (app.explore.source = "modrinth")}>
         <span class="dot mr"></span> Modrinth
       </button>
@@ -109,13 +110,13 @@
   <div class="filters">
     <label class="search">
       <Icon name="search" size={16} />
-      <input bind:value={query} oninput={onInput} placeholder={app.explore.source === "curseforge" ? "Buscar en CurseForge…" : "Buscar en Modrinth…"} />
+      <input bind:value={query} oninput={onInput} placeholder={app.explore.source === "curseforge" ? t("Buscar en CurseForge…") : t("Buscar en Modrinth…")} />
     </label>
     {#if needsTarget}
       <label class="field">
-        <span>Instalar en</span>
+        <span>{t("Instalar en")}</span>
         <select bind:value={app.explore.target}>
-          {#if !app.instances.length}<option value={null}>No tienes instancias</option>{/if}
+          {#if !app.instances.length}<option value={null}>{t("No tienes instancias")}</option>{/if}
           {#each app.instances as inst (inst.id)}
             <option value={inst.id}>{inst.name} · {inst.version} {loaderName(inst.loader)}</option>
           {/each}
@@ -123,9 +124,9 @@
       </label>
     {/if}
     <label class="field">
-      <span>Ordenar</span>
+      <span>{t("Ordenar")}</span>
       <select bind:value={app.explore.index}>
-        {#each sorts as s}<option value={s.id}>{s.label}</option>{/each}
+        {#each sorts as s}<option value={s.id}>{t(s.label)}</option>{/each}
       </select>
     </label>
   </div>
@@ -133,30 +134,30 @@
   {#if app.explore.kind === "mod" && target?.loader === "vanilla"}
     <div class="notice">
       <Icon name="cube" size={18} />
-      <span><b>{target.name}</b> es Vanilla y no puede usar mods. Elige una instancia con Fabric, Quilt, NeoForge o Forge, o crea una nueva.</span>
-      <button class="btn sm" onclick={() => (app.showNewInstance = true)}>Nueva instancia</button>
+      <span><b>{target.name}</b> {t("es Vanilla y no puede usar mods. Elige una instancia con Fabric, Quilt, NeoForge o Forge, o crea una nueva.")}</span>
+      <button class="btn sm" onclick={() => (app.showNewInstance = true)}>{t("Nueva instancia")}</button>
     </div>
   {:else if needsTarget && target}
-    <p class="hint">Mostrando solo lo compatible con <b>{target.name}</b> (Minecraft {target.version}{app.explore.kind === "mod" ? ` · ${loaderName(target.loader)}` : ""}).</p>
+    <p class="hint">{t("Mostrando solo lo compatible con")} <b>{target.name}</b> (Minecraft {target.version}{app.explore.kind === "mod" ? ` · ${loaderName(target.loader)}` : ""}).</p>
   {:else if app.explore.kind === "modpack"}
-    <p class="hint">Instalar un modpack crea una instancia nueva con todo listo. Se soportan modpacks de Fabric, Quilt, NeoForge y Forge.</p>
+    <p class="hint">{t("Instalar un modpack crea una instancia nueva con todo listo. Se soportan modpacks de Fabric, Quilt, NeoForge y Forge.")}</p>
   {/if}
 
   {#if cfMissing}
     <div class="card empty">
       <span class="dot cf big"></span>
-      <strong>CurseForge no está activado en esta versión</strong>
-      <span>CurseForge exige una API key que se agrega al compilar TiquiLauncher. Mientras tanto puedes usar Modrinth.</span>
-      <button class="btn soft" onclick={() => (app.explore.source = "modrinth")}>Usar Modrinth</button>
+      <strong>{t("CurseForge no está activado en esta versión")}</strong>
+      <span>{t("CurseForge exige una API key que se agrega al compilar TiquiLauncher. Mientras tanto puedes usar Modrinth.")}</span>
+      <button class="btn soft" onclick={() => (app.explore.source = "modrinth")}>{t("Usar Modrinth")}</button>
     </div>
   {:else if error}
     <div class="card empty">
-      <strong>No se pudo conectar con {app.explore.source === "curseforge" ? "CurseForge" : "Modrinth"}</strong>
+      <strong>{t("No se pudo conectar con {source}", { source: app.explore.source === "curseforge" ? "CurseForge" : "Modrinth" })}</strong>
       <span>{error}</span>
-      <button class="btn" onclick={() => search(true)}><Icon name="refresh" size={16} /> Reintentar</button>
+      <button class="btn" onclick={() => search(true)}><Icon name="refresh" size={16} /> {t("Reintentar")}</button>
     </div>
   {:else if !hits.length && !loading}
-    <div class="card empty"><Icon name="search" size={28} /><strong>Sin resultados</strong></div>
+    <div class="card empty"><Icon name="search" size={28} /><strong>{t("Sin resultados")}</strong></div>
   {:else}
     <div class="results">
       {#each hits as hit, i (hit.project_id)}
@@ -166,7 +167,7 @@
     {#if loading}
       <div class="empty"><span class="spinner"></span></div>
     {:else if hits.length < total}
-      <div class="more"><button class="btn" onclick={() => search(false)}>Cargar más</button></div>
+      <div class="more"><button class="btn" onclick={() => search(false)}>{t("Cargar más")}</button></div>
     {/if}
   {/if}
 </section>

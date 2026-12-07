@@ -6,6 +6,7 @@
   import { imageToIcon, loadIcons, type IconGroup, type RenderedIcon } from "$lib/icons";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   let { instance, onclose }: { instance: Instance; onclose: () => void } = $props();
 
@@ -42,7 +43,7 @@
   }
 
   async function upload() {
-    const path = await open({ multiple: false, filters: [{ name: "Imagen", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] });
+    const path = await open({ multiple: false, filters: [{ name: t("Imagen"), extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] });
     if (typeof path !== "string") return;
     try {
       const src = await api.readImageFile(path);
@@ -53,10 +54,10 @@
   }
 </script>
 
-<Modal title="Ícono de {instance.name}" {onclose} width={560}>
+<Modal title={t("Ícono de {name}", { name: instance.name })} {onclose} width={560}>
   <div class="tabs">
-    {#each tabs as t}
-      <button class:active={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
+    {#each tabs as tb}
+      <button class:active={tab === tb.id} onclick={() => (tab = tb.id)}>{t(tb.label)}</button>
     {/each}
   </div>
 
@@ -66,27 +67,27 @@
     <div class="loading">
       <span class="spinner"></span>
       <span class="muted">
-        {progress?.total ? `Descargando texturas del juego… ${Math.round((progress.current / progress.total) * 100)}%` : "Leyendo texturas del juego…"}
+        {progress?.total ? t("Descargando texturas del juego… {pct}%", { pct: Math.round((progress.current / progress.total) * 100) }) : t("Leyendo texturas del juego…")}
       </span>
     </div>
   {:else}
     <div class="grid">
       {#each shown as ic (ic.def.id)}
-        <button class="cell" title={ic.def.name} disabled={saving} onclick={() => choose(ic.data)}>
-          <img src={ic.data} alt={ic.def.name} />
+        <button class="cell" title={t(ic.def.name)} disabled={saving} onclick={() => choose(ic.data)}>
+          <img src={ic.data} alt={t(ic.def.name)} />
         </button>
       {/each}
     </div>
-    <p class="hint">Las texturas salen del Minecraft que ya descargaste. Pasa el mouse sobre un ícono para ver su nombre.</p>
+    <p class="hint">{t("Las texturas salen del Minecraft que ya descargaste. Pasa el mouse sobre un ícono para ver su nombre.")}</p>
   {/if}
 
   {#snippet footer()}
     {#if instance.iconData}
-      <button class="btn danger" disabled={saving} onclick={() => choose(null)}><Icon name="trash" size={15} /> Quitar ícono</button>
+      <button class="btn danger" disabled={saving} onclick={() => choose(null)}><Icon name="trash" size={15} /> {t("Quitar ícono")}</button>
     {/if}
     <span class="spacer"></span>
-    <button class="btn" disabled={saving} onclick={upload}><Icon name="upload" size={15} /> Subir imagen…</button>
-    <button class="btn" onclick={onclose}>Cerrar</button>
+    <button class="btn" disabled={saving} onclick={upload}><Icon name="upload" size={15} /> {t("Subir imagen…")}</button>
+    <button class="btn" onclick={onclose}>{t("Cerrar")}</button>
   {/snippet}
 </Modal>
 

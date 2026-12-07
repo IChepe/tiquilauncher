@@ -39,6 +39,7 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 | 🔎 **Modrinth y CurseForge** | Busca e instala mods (con sus dependencias), modpacks (`.mrpack`), resource packs, shaders y data packs. Solo muestra lo compatible con tu instancia. |
 | 📦 **Instancias** | Cada instancia tiene sus propios mundos, mods y ajustes. Activa, desactiva o borra mods. |
 | 👕 **Skins y capas** | Vista 3D de tu skin, sube skins nuevas (clásica o delgada), cambia de capa y guarda tus skins en una biblioteca. |
+| 🌎 **Español e inglés** | El launcher sale en el idioma de tu sistema y lo puedes cambiar en Ajustes → Idioma. |
 | 🎨 **4 temas ticos** | Bosque Nuboso, Carreta de Sarchí, Tricolor (modo claro) y Arenal al atardecer, con banners en pixel art. |
 | ⚡ **Ligero** | Hecho con Tauri 2 (Rust) + Svelte 5: el ejecutable pesa pocos MB y usa ~40 MB de RAM. |
 
@@ -89,6 +90,7 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 | 🔎 **Modrinth & CurseForge** | Search and install mods (with their dependencies), modpacks (`.mrpack`), resource packs, shaders and data packs. Only shows what is compatible with your instance. |
 | 📦 **Instances** | Each instance has its own worlds, mods and settings. Enable, disable or delete mods. |
 | 👕 **Skins & capes** | 3D skin preview, upload new skins (classic or slim), switch capes and keep a skin library. |
+| 🌎 **Spanish and English** | The launcher follows your system language, and you can change it in Settings → Language. |
 | 🎨 **4 Costa Rican themes** | Cloud Forest, Sarchí Oxcart, Tricolor (light mode) and Arenal at Sunset, with pixel-art banners. |
 | ⚡ **Lightweight** | Built with Tauri 2 (Rust) + Svelte 5: a few MB on disk and ~40 MB of RAM. |
 

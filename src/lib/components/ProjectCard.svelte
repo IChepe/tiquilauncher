@@ -3,6 +3,7 @@
   import { formatCount, type ContentKind, type Instance, type ProjectHit } from "$lib/api";
   import Icon from "./Icon.svelte";
   import InstanceIcon from "./InstanceIcon.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   let { hit, kind, target, index = 0 }: { hit: ProjectHit; kind: ContentKind; target: Instance | null; index?: number } = $props();
 
@@ -18,26 +19,26 @@
   <div class="info">
     <div class="title-row">
       <strong title={hit.title}>{hit.title}</strong>
-      <span class="by">por {hit.author}</span>
+      <span class="by">{t("por {author}", { author: hit.author })}</span>
     </div>
     <p>{hit.description}</p>
     <div class="meta">
       <span class="chip"><Icon name="download" size={12} /> {formatCount(hit.downloads)}</span>
       <span class="chip"><Icon name="heart" size={12} /> {formatCount(hit.follows)}</span>
-      {#each tags as t}<span class="chip">{t}</span>{/each}
+      {#each tags as tag}<span class="chip">{tag}</span>{/each}
     </div>
   </div>
   <div class="action">
     {#if installing}
       <div class="installing">
         <span class="spinner"></span>
-        <small>{progress?.stage ?? "Instalando"}{pct !== null ? ` · ${pct}%` : ""}</small>
+        <small>{progress?.stage ?? t("Instalando")}{pct !== null ? ` · ${pct}%` : ""}</small>
       </div>
     {:else if installed}
-      <span class="done"><Icon name="check" size={15} /> Instalado</span>
+      <span class="done"><Icon name="check" size={15} /> {t("Instalado")}</span>
     {:else}
       <button class="btn soft" onclick={() => app.install(hit.project_id, hit.title, kind, target)}>
-        <Icon name="download" size={15} /> {kind === "modpack" ? "Crear instancia" : "Instalar"}
+        <Icon name="download" size={15} /> {kind === "modpack" ? t("Crear instancia") : t("Instalar")}
       </button>
     {/if}
   </div>

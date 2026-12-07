@@ -62,7 +62,7 @@ fn endpoint() -> Result<(String, Option<&'static str>)> {
     if let Some(p) = proxy() {
         return Ok((format!("{p}/v1"), None));
     }
-    bail!("CurseForge no está configurado en esta versión de TiquiLauncher.")
+    bail!(crate::i18n::t("CurseForge no está configurado en esta versión de TiquiLauncher.", "CurseForge isn't set up in this build of TiquiLauncher."))
 }
 
 fn class_id(kind: &str) -> Result<u32> {
@@ -72,7 +72,7 @@ fn class_id(kind: &str) -> Result<u32> {
         "resourcepack" => 12,
         "shader" => 6552,
         "datapack" => 6945,
-        _ => bail!("Tipo de contenido desconocido: {kind}"),
+        _ => bail!(tr!("Tipo de contenido desconocido: {kind}", "Unknown content type: {kind}")),
     })
 }
 
@@ -107,7 +107,7 @@ async fn get(path: &str, query: &[(&str, String)]) -> Result<Value> {
         .query(query)
         .send()
         .await
-        .context("No se pudo conectar con CurseForge")?;
+        .context(crate::i18n::t("No se pudo conectar con CurseForge", "Couldn't connect to CurseForge"))?;
     check(res).await
 }
 
@@ -122,15 +122,15 @@ async fn post(path: &str, body: Value) -> Result<Value> {
         .json(&body)
         .send()
         .await
-        .context("No se pudo conectar con CurseForge")?;
+        .context(crate::i18n::t("No se pudo conectar con CurseForge", "Couldn't connect to CurseForge"))?;
     check(res).await
 }
 
 async fn check(res: reqwest::Response) -> Result<Value> {
     match res.status().as_u16() {
-        403 => bail!("CurseForge rechazó la consulta (403). Intenta de nuevo más tarde."),
-        429 => bail!("Demasiadas búsquedas seguidas en CurseForge. Espera un momento."),
-        s if s >= 400 => bail!("CurseForge respondió con error {s}"),
+        403 => bail!(crate::i18n::t("CurseForge rechazó la consulta (403). Intenta de nuevo más tarde.", "CurseForge rejected the request (403). Try again later.")),
+        429 => bail!(crate::i18n::t("Demasiadas búsquedas seguidas en CurseForge. Espera un momento.", "Too many CurseForge searches in a row. Wait a moment.")),
+        s if s >= 400 => bail!(tr!("CurseForge respondió con error {s}", "CurseForge answered with error {s}")),
         _ => Ok(res.json().await?),
     }
 }
@@ -195,7 +195,7 @@ fn parse_id(project: &str) -> Result<u64> {
         .strip_prefix(PREFIX)
         .unwrap_or(project)
         .parse()
-        .map_err(|_| anyhow!("Id de CurseForge inválido"))
+        .map_err(|_| anyhow!(crate::i18n::t("Id de CurseForge inválido", "Invalid CurseForge id")))
 }
 
 fn sha1_of(file: &Value) -> Option<String> {
@@ -230,11 +230,10 @@ async fn compatible_file(mod_id: u64, kind: &str, inst: &Instance) -> Result<Val
             return Ok(f);
         }
     }
-    bail!(
-        "No hay un archivo compatible con Minecraft {} ({})",
+    bail!(tr!("No hay un archivo compatible con Minecraft {} ({})", "There's no file compatible with Minecraft {} ({})",
         inst.version,
         loader::display_name(&inst.loader)
-    )
+    ))
 }
 
 /// Instala un proyecto de CurseForge (y sus dependencias obligatorias si es un mod).
@@ -248,7 +247,7 @@ pub async fn install(
 ) -> Result<Vec<String>> {
     modrinth::check_kind(kind)?;
     if kind == "mod" && inst.loader == "vanilla" {
-        bail!("Esta instancia es Vanilla. Crea una instancia con Fabric, Quilt, NeoForge o Forge para usar mods.");
+        bail!(crate::i18n::t("Esta instancia es Vanilla. Crea una instancia con Fabric, Quilt, NeoForge o Forge para usar mods.", "This is a Vanilla instance. Create an instance with Fabric, Quilt, NeoForge or Forge to use mods."));
     }
     let root_id = parse_id(project)?;
     let inst_dir = instances::instance_dir(root, &inst.id)?;
@@ -272,11 +271,9 @@ pub async fn install(
         let title = m["name"].as_str().unwrap_or("?").to_string();
         let file = compatible_file(id, kind, inst).await.with_context(|| title.clone())?;
         let Some(url) = file["downloadUrl"].as_str() else {
-            bail!(
-                "El autor de \"{title}\" no permite descargarlo desde launchers. \
-                 Descárgalo en {} y ponlo en la carpeta de la instancia.",
+            bail!(tr!("El autor de \"{title}\" no permite descargarlo desde launchers. Descárgalo en {} y ponlo en la carpeta de la instancia.", "The author of \"{title}\" doesn't allow launcher downloads. Download it from {} and put it in the instance folder.",
                 website(&m)
-            );
+            ));
         };
         let filename = modrinth::safe_file_name(file["fileName"].as_str().unwrap_or_default())?;
         let rel = modrinth::folder_for(kind, world)?.join(&filename);
@@ -339,7 +336,7 @@ pub async fn install_modpack(
 ) -> Result<(Instance, Vec<ManualFile>)> {
     let id = parse_id(project)?;
     let key_name = format!("install:{project}");
-    download::emit_progress(app, &key_name, "Buscando la última versión", 0, 0);
+    download::emit_progress(app, &key_name, crate::i18n::t("Buscando la última versión", "Looking for the latest version"), 0, 0);
 
     let m = get(&format!("/mods/{id}"), &[]).await?["data"].clone();
     // Algunos modpacks tienen versiones para varios cargadores: se toma la más reciente.
@@ -349,21 +346,21 @@ pub async fn install_modpack(
         list.extend(files["data"].as_array().cloned().unwrap_or_default());
     }
     list.sort_by(|a, b| b["fileDate"].as_str().cmp(&a["fileDate"].as_str()));
-    let pack = list.into_iter().next().ok_or_else(|| anyhow!("El modpack no tiene archivos"))?;
+    let pack = list.into_iter().next().ok_or_else(|| anyhow!(crate::i18n::t("El modpack no tiene archivos", "The modpack has no files")))?;
     let url = pack["downloadUrl"].as_str().ok_or_else(|| {
-        anyhow!("El autor de este modpack no permite descargarlo desde launchers. Búscalo en {}", website(&m))
+        anyhow!(tr!("El autor de este modpack no permite descargarlo desde launchers. Búscalo en {}", "This modpack's author doesn't allow launcher downloads. Find it at {}", website(&m)))
     })?;
 
-    download::emit_progress(app, &key_name, "Descargando modpack", 0, 0);
+    download::emit_progress(app, &key_name, crate::i18n::t("Descargando modpack", "Downloading modpack"), 0, 0);
     let bytes = http().get(url).send().await?.error_for_status()?.bytes().await?;
     if let Some(expected) = sha1_of(&pack) {
         if download::sha1_hex(&bytes) != expected {
-            bail!("El modpack llegó dañado (hash incorrecto)");
+            bail!(crate::i18n::t("El modpack llegó dañado (hash incorrecto)", "The modpack arrived damaged (wrong hash)"));
         }
     }
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).context("Modpack inválido")?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).context(crate::i18n::t("Modpack inválido", "Invalid modpack"))?;
     let manifest: Value = {
-        let mut f = zip.by_name("manifest.json").context("El modpack no tiene manifest.json")?;
+        let mut f = zip.by_name("manifest.json").context(crate::i18n::t("El modpack no tiene manifest.json", "The modpack has no manifest.json"))?;
         let mut s = String::new();
         f.read_to_string(&mut s)?;
         serde_json::from_str(&s)?
@@ -371,7 +368,7 @@ pub async fn install_modpack(
 
     let mc = manifest["minecraft"]["version"]
         .as_str()
-        .ok_or_else(|| anyhow!("El modpack no indica la versión de Minecraft"))?;
+        .ok_or_else(|| anyhow!(crate::i18n::t("El modpack no indica la versión de Minecraft", "The modpack doesn't say which Minecraft version it uses")))?;
     let loaders = manifest["minecraft"]["modLoaders"].as_array().cloned().unwrap_or_default();
     let primary = loaders
         .iter()
@@ -385,7 +382,7 @@ pub async fn install_modpack(
         Some(("forge", v)) => ("forge", v.to_string()),
         // NeoForge para 1.20.1 se publicaba como "neoforge-1.20.1-47.1.x" (era Forge); no se soporta.
         Some(("neoforge", v)) if !v.contains('-') => ("neoforge", v.to_string()),
-        Some(("neoforge", _)) => bail!("Este modpack usa NeoForge para 1.20.1, que TiquiLauncher no soporta."),
+        Some(("neoforge", _)) => bail!(crate::i18n::t("Este modpack usa NeoForge para 1.20.1, que TiquiLauncher no soporta.", "This modpack uses NeoForge for 1.20.1, which TiquiLauncher doesn't support.")),
         _ => ("vanilla", String::new()),
     };
 
@@ -411,7 +408,7 @@ pub async fn install_modpack(
         let mut tasks = Vec::new();
 
         if !entries.is_empty() {
-            download::emit_progress(app, &key_name, "Leyendo la lista de mods", 0, 0);
+            download::emit_progress(app, &key_name, crate::i18n::t("Leyendo la lista de mods", "Reading the mod list"), 0, 0);
             let file_ids: Vec<u64> = entries.iter().map(|e| e.1).collect();
             let mod_ids: Vec<u64> = entries.iter().map(|e| e.0).collect();
             let files = post("/mods/files", json!({ "fileIds": file_ids })).await?;
@@ -446,9 +443,9 @@ pub async fn install_modpack(
                 }
             }
         }
-        download::download_all(app, &key_name, "Descargando mods del modpack", tasks).await?;
+        download::download_all(app, &key_name, crate::i18n::t("Descargando mods del modpack", "Downloading the modpack's mods"), tasks).await?;
 
-        download::emit_progress(app, &key_name, "Copiando configuración", 0, 0);
+        download::emit_progress(app, &key_name, crate::i18n::t("Copiando configuración", "Copying configuration"), 0, 0);
         let overrides = format!("{}/", manifest["overrides"].as_str().unwrap_or("overrides"));
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i)?;

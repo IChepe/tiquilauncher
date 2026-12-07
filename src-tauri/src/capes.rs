@@ -79,7 +79,7 @@ pub async fn catalog() -> Result<Vec<Cape>> {
         .send()
         .await?
         .error_for_status()
-        .context("No se pudo cargar el catálogo de capas")?
+        .context(crate::i18n::t("No se pudo cargar el catálogo de capas", "Couldn't load the cape catalog"))?
         .json()
         .await?;
     use futures::stream::{self, StreamExt, TryStreamExt};
@@ -91,7 +91,7 @@ pub async fn catalog() -> Result<Vec<Cape>> {
         .buffered(12)
         .try_collect()
         .await
-        .context("No se pudieron cargar las imágenes de las capas")?;
+        .context(crate::i18n::t("No se pudieron cargar las imágenes de las capas", "Couldn't load the cape images"))?;
     *guard = Some(out.clone());
     Ok(out)
 }
@@ -100,7 +100,7 @@ pub async fn catalog() -> Result<Vec<Cape>> {
 pub async fn frames(id: &str) -> Result<String> {
     static C: OnceLock<Mutex<std::collections::HashMap<String, String>>> = OnceLock::new();
     if !valid_id(id) {
-        bail!("Capa inválida");
+        bail!(crate::i18n::t("Capa inválida", "Invalid cape"));
     }
     let mut cache = C.get_or_init(Default::default).lock().await;
     if let Some(u) = cache.get(id) {
@@ -132,7 +132,7 @@ fn private_key(pem: &str) -> Result<rsa::RsaPrivateKey> {
     // Mojang dice "RSA PRIVATE KEY" pero manda PKCS#8; se aceptan los dos formatos.
     rsa::RsaPrivateKey::from_pkcs8_der(&der)
         .or_else(|_| rsa::RsaPrivateKey::from_pkcs1_der(&der))
-        .context("Llave del certificado inválida")
+        .context(crate::i18n::t("Llave del certificado inválida", "Invalid certificate key"))
 }
 
 /// Mensaje que se firma (debe coincidir con cloudflare/capes/src/index.js).
@@ -151,7 +151,7 @@ pub async fn set(state: &auth::AuthState, root: &Path, cape: Option<String>) -> 
 
     if let Some(c) = &cape {
         if !valid_id(c) {
-            bail!("Capa inválida");
+            bail!(crate::i18n::t("Capa inválida", "Invalid cape"));
         }
     }
     let s = auth::session(state, root).await?;
@@ -165,13 +165,13 @@ pub async fn set(state: &auth::AuthState, root: &Path, cape: Option<String>) -> 
         .send()
         .await?;
     if !res.status().is_success() {
-        bail!("Mojang no entregó tu certificado de jugador ({}). Si tu cuenta tiene el multijugador desactivado, no se pueden usar capas.", res.status());
+        bail!(tr!("Mojang no entregó tu certificado de jugador ({}). Si tu cuenta tiene el multijugador desactivado, no se pueden usar capas.", "Mojang didn't provide your player certificate ({}). If multiplayer is disabled on your account, capes can't be used.", res.status()));
     }
     let cert: Value = res.json().await?;
-    let private_pem = cert["keyPair"]["privateKey"].as_str().context("Certificado incompleto")?;
-    let public_pem = cert["keyPair"]["publicKey"].as_str().context("Certificado incompleto")?;
-    let key_signature = cert["publicKeySignatureV2"].as_str().context("Certificado incompleto")?;
-    let expires_at = cert["expiresAt"].as_str().context("Certificado incompleto")?;
+    let private_pem = cert["keyPair"]["privateKey"].as_str().context(crate::i18n::t("Certificado incompleto", "Incomplete certificate"))?;
+    let public_pem = cert["keyPair"]["publicKey"].as_str().context(crate::i18n::t("Certificado incompleto", "Incomplete certificate"))?;
+    let key_signature = cert["publicKeySignatureV2"].as_str().context(crate::i18n::t("Certificado incompleto", "Incomplete certificate"))?;
+    let expires_at = cert["expiresAt"].as_str().context(crate::i18n::t("Certificado incompleto", "Incomplete certificate"))?;
 
     // 2. Firma de la petición
     let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() as i64;
@@ -196,7 +196,7 @@ pub async fn set(state: &auth::AuthState, root: &Path, cape: Option<String>) -> 
     let status = res.status();
     let v: Value = res.json().await.unwrap_or(Value::Null);
     if !status.is_success() {
-        bail!("{}", v["error"].as_str().unwrap_or("No se pudo cambiar la capa"));
+        bail!("{}", v["error"].as_str().unwrap_or(crate::i18n::t("No se pudo cambiar la capa", "Couldn't change the cape")));
     }
     Ok(v["cape"].as_str().map(str::to_string))
 }

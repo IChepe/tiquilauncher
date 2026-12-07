@@ -16,6 +16,7 @@ import {
   type Source,
 } from "./api";
 import { applyTheme, THEMES, type ThemeId } from "./themes";
+import { i18n, systemLang, t, type LangSetting } from "./i18n.svelte";
 
 export type View = "home" | "instances" | "instance" | "explore" | "skins" | "settings";
 const MAX_LOG_LINES = 3000;
@@ -25,7 +26,7 @@ class AppState {
   /** Skin elegida en la ventana de NameMC ("skin:<hash>" / "player:<nombre>"), pendiente de abrir en "Tu skin". */
   namemcPick = $state<string | null>(null);
   instances = $state<Instance[]>([]);
-  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true, capes: true, playStyle: "tiqui" });
+  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true, capes: true, playStyle: "tiqui", language: "" });
   info = $state({ version: "", curseforge: false });
   /** Cuenta premium. Sin ella se puede explorar el launcher, pero no jugar. */
   account = $state<Account | null>(null);
@@ -53,7 +54,7 @@ class AppState {
   selected = $derived(this.instances.find((i) => i.id === this.selectedId) ?? this.instances[0] ?? null);
   detail = $derived(this.instances.find((i) => i.id === this.detailId) ?? null);
   theme = $derived(THEMES[this.settings.theme] ?? THEMES.bosque);
-  playerName = $derived(this.account?.name ?? "Jugador");
+  playerName = $derived(this.account?.name ?? t("Jugador"));
 
   async init() {
     await listen<string>("namemc-pick", (e) => {
@@ -72,7 +73,7 @@ class AppState {
       const { instance, running, code } = e.payload;
       this.running[instance] = running;
       if (!running && code !== null && code !== 0) {
-        this.notify("error", `El juego se cerró con un error (código ${code}). Revisa la consola.`);
+        this.notify("error", t("El juego se cerró con un error (código {code}). Revisa la consola.", { code }));
         this.consoleOpen = true;
       }
     });
@@ -81,7 +82,7 @@ class AppState {
       if (e.payload.state === "done" && e.payload.account) {
         this.account = e.payload.account;
         this.showLogin = false;
-        this.notify("ok", `¡Pura vida, ${e.payload.account.name}! Sesión iniciada.`);
+        this.notify("ok", t("¡Pura vida, {name}! Sesión iniciada.", { name: e.payload.account.name }));
       }
     });
 
@@ -97,6 +98,7 @@ class AppState {
     this.info = info;
     this.account = account;
     applyTheme(settings.theme);
+    await this.applyLanguage(settings.language ?? "");
     for (const id of running) this.running[id] = true;
     // Busca actualizaciones al abrir (en segundo plano), cada 6 horas y al volver a la ventana
     // (como mucho cada 15 minutos), para no perderse una versión si el launcher queda abierto.
@@ -142,6 +144,28 @@ class AppState {
   async setAnimations(on: boolean) {
     const next = { ...this.settings, animations: on };
     this.settings = next;
+    try {
+      await api.saveSettings(next);
+    } catch (e) {
+      this.notify("error", String(e));
+    }
+  }
+
+  /** Activa el idioma en la interfaz y en los mensajes del backend. */
+  async applyLanguage(lang: LangSetting) {
+    i18n.lang = lang || systemLang();
+    document.documentElement.lang = i18n.lang;
+    try {
+      await api.setLanguage(i18n.lang);
+    } catch {
+      // Un backend viejo sin este comando no debe impedir abrir el launcher.
+    }
+  }
+
+  async setLanguage(lang: LangSetting) {
+    const next = { ...this.settings, language: lang };
+    this.settings = next;
+    await this.applyLanguage(lang);
     try {
       await api.saveSettings(next);
     } catch (e) {
@@ -254,7 +278,7 @@ class AppState {
       return;
     }
     if (kind !== "modpack" && !target) {
-      this.notify("error", "Primero crea o elige una instancia donde instalarlo.");
+      this.notify("error", t("Primero crea o elige una instancia donde instalarlo."));
       return;
     }
     this.installing[project] = true;
@@ -264,12 +288,13 @@ class AppState {
         await this.refresh();
         this.selectedId = inst.id;
         if (manual.length) this.manualFiles = { instance: inst.id, name: inst.name, files: manual };
-        else this.notify("ok", `Modpack "${inst.name}" listo para jugar.`);
+        else this.notify("ok", t("Modpack \"{name}\" listo para jugar.", { name: inst.name }));
       } else {
         const done = await api.install(target!.id, project, kind, world);
         await this.loadInstalled(target!.id);
-        const extra = done.length > 1 ? ` (+${done.length - 1} dependencias)` : "";
-        this.notify("ok", `${title} instalado en ${target!.name}${extra}.`);
+        const deps = done.length - 1;
+        const extra = deps > 1 ? t(" (+{n} dependencias)", { n: deps }) : deps === 1 ? t(" (+1 dependencia)") : "";
+        this.notify("ok", t("{title} instalado en {target}{extra}.", { title, target: target!.name, extra }));
       }
     } catch (e) {
       this.notify("error", String(e));
@@ -300,10 +325,10 @@ class AppState {
         this.update = { version: u.version, notes: u.body ?? "", status: "available", pct: null };
         if (isNew) this.updateDismissed = false;
       } else if (manual) {
-        this.notify("ok", `Tienes la última versión (${this.info.version}). ¡Pura vida!`);
+        this.notify("ok", t("Tienes la última versión ({version}). ¡Pura vida!", { version: this.info.version }));
       }
     } catch (e) {
-      if (manual) this.notify("error", `No se pudo revisar si hay actualizaciones: ${e}`);
+      if (manual) this.notify("error", t("No se pudo revisar si hay actualizaciones: {e}", { e: String(e) }));
     }
   }
 
@@ -311,7 +336,7 @@ class AppState {
     const u = this.#pending;
     if (!u || !this.update) return;
     if (Object.values(this.running).some(Boolean)) {
-      this.notify("error", "Cierra el juego antes de actualizar el launcher.");
+      this.notify("error", t("Cierra el juego antes de actualizar el launcher."));
       return;
     }
     this.update.status = "downloading";
@@ -330,7 +355,7 @@ class AppState {
       await relaunch();
     } catch (e) {
       if (this.update) this.update.status = "error";
-      this.notify("error", `No se pudo actualizar: ${e}`);
+      this.notify("error", t("No se pudo actualizar: {e}", { e: String(e) }));
     }
   }
 

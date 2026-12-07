@@ -36,7 +36,7 @@ fn meta_base(loader: &str) -> Result<&'static str> {
     match loader {
         "fabric" => Ok("https://meta.fabricmc.net/v2"),
         "quilt" => Ok("https://meta.quiltmc.org/v3"),
-        other => bail!("Cargador no soportado: {other}"),
+        other => bail!(tr!("Cargador no soportado: {other}", "Unsupported mod loader: {other}")),
     }
 }
 
@@ -66,11 +66,11 @@ pub async fn latest_version(loader: &str, mc: &str) -> Result<String> {
             _ => !e["loader"]["version"].as_str().unwrap_or("").contains("beta"),
         })
         .or_else(|| list.first())
-        .ok_or_else(|| anyhow!("{} todavía no soporta Minecraft {mc}", display_name(loader)))?;
+        .ok_or_else(|| anyhow!(tr!("{} todavía no soporta Minecraft {mc}", "{} doesn't support Minecraft {mc} yet", display_name(loader))))?;
     pick["loader"]["version"]
         .as_str()
         .map(String::from)
-        .ok_or_else(|| anyhow!("Respuesta inválida de {}", display_name(loader)))
+        .ok_or_else(|| anyhow!(tr!("Respuesta inválida de {}", "Invalid response from {}", display_name(loader))))
 }
 
 pub async fn load_profile(root: &Path, loader: &str, mc: &str, version: &str) -> Result<LoaderProfile> {
@@ -82,12 +82,12 @@ pub async fn load_profile(root: &Path, loader: &str, mc: &str, version: &str) ->
     }
     if uses_installer(loader) {
         // Se guarda al instalar (ver `ensure_installed`).
-        bail!("{} no está instalado para Minecraft {mc}", display_name(loader));
+        bail!(tr!("{} no está instalado para Minecraft {mc}", "{} isn't installed for Minecraft {mc}", display_name(loader)));
     }
     let url = format!("{}/versions/loader/{mc}/{version}/profile/json", meta_base(loader)?);
     let bytes = http().get(&url).send().await?.error_for_status()?.bytes().await?;
     let profile: LoaderProfile = serde_json::from_slice(&bytes)
-        .with_context(|| format!("Perfil de {} inválido", display_name(loader)))?;
+        .with_context(|| tr!("Perfil de {} inválido", "Invalid {} profile", display_name(loader)))?;
     if let Some(parent) = cache.parent() {
         tokio::fs::create_dir_all(parent).await?;
     }
@@ -110,7 +110,7 @@ async fn forge_latest(mc: &str) -> Result<String> {
         .as_str()
         .or_else(|| p[format!("{mc}-latest")].as_str())
         .map(String::from)
-        .ok_or_else(|| anyhow!("Forge todavía no soporta Minecraft {mc}"))
+        .ok_or_else(|| anyhow!(tr!("Forge todavía no soporta Minecraft {mc}", "Forge doesn't support Minecraft {mc} yet")))
 }
 
 /// Prefijo de las versiones de NeoForge para una versión de Minecraft:
@@ -148,14 +148,14 @@ async fn neoforge_latest(mc: &str) -> Result<String> {
     versions
         .last()
         .map(|v| v.to_string())
-        .ok_or_else(|| anyhow!("NeoForge todavía no soporta Minecraft {mc}"))
+        .ok_or_else(|| anyhow!(tr!("NeoForge todavía no soporta Minecraft {mc}", "NeoForge doesn't support Minecraft {mc} yet")))
 }
 
 fn installer_url(loader: &str, mc: &str, version: &str) -> Result<String> {
     Ok(match loader {
         "forge" => format!("{FORGE_MAVEN}/{mc}-{version}/forge-{mc}-{version}-installer.jar"),
         "neoforge" => format!("{NEOFORGE_MAVEN}/{version}/neoforge-{version}-installer.jar"),
-        other => bail!("Cargador sin instalador: {other}"),
+        other => bail!(tr!("Cargador sin instalador: {other}", "Mod loader without an installer: {other}")),
     })
 }
 
@@ -166,7 +166,7 @@ struct Installed {
 }
 
 fn read_entry(zip: &mut zip::ZipArchive<std::fs::File>, name: &str) -> Result<Vec<u8>> {
-    let mut f = zip.by_name(name).with_context(|| format!("El instalador no tiene {name}"))?;
+    let mut f = zip.by_name(name).with_context(|| tr!("El instalador no tiene {name}", "The installer doesn't contain {name}"))?;
     let mut out = Vec::new();
     f.read_to_end(&mut out)?;
     Ok(out)
@@ -207,7 +207,7 @@ pub async fn ensure_installed(
         let url = installer_url(loader, mc, version)?;
         let res = http().get(&url).send().await?;
         if res.status() == reqwest::StatusCode::NOT_FOUND {
-            bail!("{name} {version} no existe para Minecraft {mc}");
+            bail!(tr!("{name} {version} no existe para Minecraft {mc}", "{name} {version} doesn't exist for Minecraft {mc}"));
         }
         let bytes = res.error_for_status()?.bytes().await?;
         // El .sha1 de Maven, si está.
@@ -216,7 +216,7 @@ pub async fn ensure_installed(
                 let expected = r.text().await.unwrap_or_default();
                 let expected = expected.split_whitespace().next().unwrap_or("");
                 if !expected.is_empty() && crate::download::sha1_hex(&bytes) != expected.to_ascii_lowercase() {
-                    bail!("El instalador de {name} llegó dañado");
+                    bail!(tr!("El instalador de {name} llegó dañado", "The {name} installer arrived damaged"));
                 }
             }
         }
@@ -229,16 +229,16 @@ pub async fn ensure_installed(
     let (profile_bytes, install) = {
         let jar = jar.clone();
         tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, Value)> {
-            let mut zip = zip::ZipArchive::new(std::fs::File::open(&jar)?).context("Instalador dañado")?;
+            let mut zip = zip::ZipArchive::new(std::fs::File::open(&jar)?).context(crate::i18n::t("Instalador dañado", "Damaged installer"))?;
             let install: Value = serde_json::from_slice(&read_entry(&mut zip, "install_profile.json")?)?;
             let json = install["json"].as_str().unwrap_or("/version.json").trim_start_matches('/').to_string();
             let profile = read_entry(&mut zip, &json)
-                .map_err(|_| anyhow!("Esta versión de Forge es demasiado antigua para TiquiLauncher (usa Minecraft 1.13 o más nuevo)"))?;
+                .map_err(|_| anyhow!(crate::i18n::t("Esta versión de Forge es demasiado antigua para TiquiLauncher (usa Minecraft 1.13 o más nuevo)", "This Forge version is too old for TiquiLauncher (use Minecraft 1.13 or newer)")))?;
             Ok((profile, install))
         })
         .await??
     };
-    let profile: LoaderProfile = serde_json::from_slice(&profile_bytes).with_context(|| format!("Perfil de {name} inválido"))?;
+    let profile: LoaderProfile = serde_json::from_slice(&profile_bytes).with_context(|| tr!("Perfil de {name} inválido", "Invalid {name} profile"))?;
     let libs = root.join("libraries");
     let mut files: Vec<PathBuf> = profile
         .libraries
@@ -257,20 +257,20 @@ pub async fn ensure_installed(
         tokio::fs::write(&profiles, br#"{"profiles":{}}"#).await?;
     }
 
-    crate::download::emit_progress(app, instance, &format!("Instalando {name} (puede tardar un minuto)"), 0, 0);
+    crate::download::emit_progress(app, instance, &tr!("Instalando {name} (puede tardar un minuto)", "Installing {name} (may take a minute)"), 0, 0);
     let mut cmd = tokio::process::Command::new(java);
     cmd.arg("-jar").arg(&jar).arg("--installClient").arg(root).current_dir(&dir);
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    let out = cmd.output().await.with_context(|| format!("No se pudo ejecutar el instalador de {name}"))?;
+    let out = cmd.output().await.with_context(|| tr!("No se pudo ejecutar el instalador de {name}", "Couldn't run the {name} installer"))?;
     if !out.status.success() {
         let text = String::from_utf8_lossy(&out.stdout);
         let tail: Vec<&str> = text.lines().rev().take(6).collect();
         let tail: Vec<&str> = tail.into_iter().rev().collect();
-        bail!("El instalador de {name} falló:\n{}", tail.join("\n"));
+        bail!(tr!("El instalador de {name} falló:\n{}", "The {name} installer failed:\n{}", tail.join("\n")));
     }
     if let Some(missing) = files.iter().find(|f| !f.exists()) {
-        bail!("El instalador de {name} no generó {}", missing.display());
+        bail!(tr!("El instalador de {name} no generó {}", "The {name} installer didn't produce {}", missing.display()));
     }
 
     tokio::fs::write(&profile_path, &profile_bytes).await?;

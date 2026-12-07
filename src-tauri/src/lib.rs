@@ -1,3 +1,6 @@
+// Primero: la macro tr! la usan los demás módulos.
+#[macro_use]
+mod i18n;
 mod auth;
 mod capes;
 mod curseforge;
@@ -74,7 +77,7 @@ async fn create_instance(app: AppHandle, name: String, version: String, loader: 
     let loader_version = match loader.as_str() {
         "vanilla" => None,
         "fabric" | "quilt" | "forge" | "neoforge" => Some(loader::latest_version(&loader, &version).await.map_err(err)?),
-        _ => return Err("Cargador no soportado".into()),
+        _ => return Err(crate::i18n::t("Cargador no soportado", "Unsupported mod loader").into()),
     };
     instances::create(&root(&app)?, &name, &version, &loader, loader_version, None).map_err(err)
 }
@@ -82,7 +85,7 @@ async fn create_instance(app: AppHandle, name: String, version: String, loader: 
 #[tauri::command]
 fn delete_instance(app: AppHandle, runner: State<'_, Arc<Runner>>, id: String) -> CmdResult<()> {
     if runner.is_active(&id) {
-        return Err("Cierra el juego antes de eliminar la instancia".into());
+        return Err(crate::i18n::t("Cierra el juego antes de eliminar la instancia", "Close the game before deleting the instance").into());
     }
     instances::delete(&root(&app)?, &id).map_err(err)
 }
@@ -102,7 +105,7 @@ fn open_instance_folder(app: AppHandle, id: String) -> CmdResult<()> {
 #[tauri::command]
 async fn game_textures(app: AppHandle, paths: Vec<String>) -> CmdResult<HashMap<String, String>> {
     if paths.len() > 400 {
-        return Err("Demasiadas texturas".into());
+        return Err(crate::i18n::t("Demasiadas texturas", "Too many textures").into());
     }
     let root = root(&app)?;
     let jar = textures::client_jar(&app, &root).await.map_err(err)?;
@@ -122,7 +125,7 @@ fn read_image_file(path: String) -> CmdResult<String> {
 fn set_instance_icon(app: AppHandle, id: String, data: Option<String>) -> CmdResult<Instance> {
     if let Some(d) = &data {
         if !d.starts_with("data:image/png;base64,") || d.len() > 300_000 {
-            return Err("Ícono inválido".into());
+            return Err(crate::i18n::t("Ícono inválido", "Invalid icon").into());
         }
     }
     let root = root(&app)?;
@@ -135,6 +138,11 @@ fn set_instance_icon(app: AppHandle, id: String, data: Option<String>) -> CmdRes
 #[tauri::command]
 fn get_settings(app: AppHandle) -> CmdResult<Settings> {
     Ok(instances::load_settings(&root(&app)?))
+}
+
+#[tauri::command]
+fn set_language(lang: String) {
+    i18n::set(&lang);
 }
 
 #[tauri::command]
@@ -162,7 +170,7 @@ async fn launch_instance(
     id: String,
 ) -> CmdResult<()> {
     if runner.is_active(&id) {
-        return Err("Esta instancia ya se está ejecutando".into());
+        return Err(crate::i18n::t("Esta instancia ya se está ejecutando", "This instance is already running").into());
     }
     let runner = runner.inner().clone();
     let auth_state = auth_state.inner().clone();
@@ -448,6 +456,7 @@ pub fn run() {
             set_instance_icon,
             get_settings,
             save_settings,
+            set_language,
             running_instances,
             stop_instance,
             launch_instance,

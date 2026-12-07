@@ -3,6 +3,7 @@
   import { app } from "$lib/state.svelte";
   import { api } from "$lib/api";
   import Modal from "./Modal.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   const pick = app.worldPicker!;
   const inst = app.instances.find((i) => i.id === pick.instance);
@@ -29,12 +30,12 @@
   }
 </script>
 
-<Modal title="¿En qué mundo instalar {pick.title}?" onclose={close}>
+<Modal title={t("¿En qué mundo instalar {title}?", { title: pick.title })} onclose={close}>
   {#if worlds === null}
     <span class="spinner"></span>
   {:else if !worlds.length}
     <p class="muted">
-      {inst?.name} todavía no tiene mundos. Los data packs se instalan dentro de un mundo: juega una vez, crea un mundo y vuelve.
+      {t("{name} todavía no tiene mundos. Los data packs se instalan dentro de un mundo: juega una vez, crea un mundo y vuelve.", { name: inst?.name ?? "" })}
     </p>
   {:else}
     <div class="worlds">
@@ -47,8 +48,8 @@
     </div>
   {/if}
   {#snippet footer()}
-    <button class="btn" onclick={close}>Cancelar</button>
-    <button class="btn primary" disabled={!world} onclick={confirm}>Instalar</button>
+    <button class="btn" onclick={close}>{t("Cancelar")}</button>
+    <button class="btn primary" disabled={!world} onclick={confirm}>{t("Instalar")}</button>
   {/snippet}
 </Modal>
 

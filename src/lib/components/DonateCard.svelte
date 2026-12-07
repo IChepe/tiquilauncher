@@ -4,24 +4,24 @@
   import { DONATE_URL, REPO_URL } from "$lib/links";
   import FrogMark from "./FrogMark.svelte";
   import Icon from "./Icon.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   function open(url: string) {
-    openUrl(url).catch((e) => app.notify("error", `No se pudo abrir el enlace: ${e}`));
+    openUrl(url).catch((e) => app.notify("error", t("No se pudo abrir el enlace: {e}", { e: String(e) })));
   }
 </script>
 
 <div class="donate card">
   <div class="logo"><FrogMark size={34} /></div>
   <div class="text">
-    <strong>Invita a comer al creador 🍽️</strong>
+    <strong>{t("Invita a comer al creador")} 🍽️</strong>
     <p>
-      TiquiLauncher es gratis y de código abierto, hecho en Costa Rica. Si te gusta, puedes invitarme a comer con
-      una donación por PayPal: me ayuda a seguir agregando cosas nuevas. ¡Pura vida!
+      {t("TiquiLauncher es gratis y de código abierto, hecho en Costa Rica. Si te gusta, puedes invitarme a comer con una donación por PayPal: me ayuda a seguir agregando cosas nuevas. ¡Pura vida!")}
     </p>
   </div>
   <div class="actions">
-    <button class="btn primary" onclick={() => open(DONATE_URL)}><Icon name="heart" size={15} /> Donar con PayPal</button>
-    <button class="btn sm" onclick={() => open(REPO_URL)}><Icon name="external" size={13} /> Ver en GitHub</button>
+    <button class="btn primary" onclick={() => open(DONATE_URL)}><Icon name="heart" size={15} /> {t("Donar con PayPal")}</button>
+    <button class="btn sm" onclick={() => open(REPO_URL)}><Icon name="external" size={13} /> {t("Ver en GitHub")}</button>
   </div>
 </div>
 

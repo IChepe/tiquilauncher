@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { ThemeId } from "./themes";
+import type { Lang, LangSetting } from "./i18n.svelte";
 
 export type Loader = "vanilla" | "fabric" | "quilt" | "forge" | "neoforge";
 
@@ -27,6 +28,8 @@ export type Settings = {
   capes: boolean;
   /** Estilo del botón Jugar. */
   playStyle: PlayStyle;
+  /** "es" | "en", o "" para usar el idioma del sistema. */
+  language: LangSetting;
 };
 
 export type PlayStyle = "tiqui" | "minecraft";
@@ -99,6 +102,7 @@ export const api = {
   setInstanceIcon: (id: string, data: string | null) => invoke<Instance>("set_instance_icon", { id, data }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  setLanguage: (lang: Lang) => invoke<void>("set_language", { lang }),
   running: () => invoke<string[]>("running_instances"),
   launch: (id: string) => invoke<void>("launch_instance", { id }),
   stop: (id: string) => invoke<boolean>("stop_instance", { id }),
