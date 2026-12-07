@@ -94,6 +94,11 @@ export const api = {
   skinUpload: (path: string, variant: string, saveAs: string | null) =>
     invoke<SkinProfile>("skin_upload", { path, variant, saveAs }),
   skinUseLibrary: (id: string) => invoke<SkinProfile>("skin_use_library", { id }),
+  namemcOpen: () => invoke<void>("namemc_open"),
+  namemcPreview: (link: string) =>
+    invoke<{ reference: string; dataUrl: string; variant: "classic" | "slim" | null; label: string }>("namemc_preview", { link }),
+  namemcApply: (reference: string, variant: string, saveAs: string | null) =>
+    invoke<SkinProfile>("namemc_apply", { reference, variant, saveAs }),
   skinReset: () => invoke<SkinProfile>("skin_reset"),
   capeSet: (id: string | null) => invoke<SkinProfile>("cape_set", { id }),
   skinLibrary: () => invoke<LibrarySkin[]>("skin_library"),

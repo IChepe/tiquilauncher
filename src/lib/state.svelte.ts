@@ -21,6 +21,8 @@ const MAX_LOG_LINES = 3000;
 
 class AppState {
   view = $state<View>("home");
+  /** Skin elegida en la ventana de NameMC ("skin:<hash>" / "player:<nombre>"), pendiente de abrir en "Tu skin". */
+  namemcPick = $state<string | null>(null);
   instances = $state<Instance[]>([]);
   settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true });
   info = $state({ version: "", curseforge: false });
@@ -53,6 +55,10 @@ class AppState {
   playerName = $derived(this.account?.name ?? "Jugador");
 
   async init() {
+    await listen<string>("namemc-pick", (e) => {
+      this.namemcPick = e.payload;
+      this.view = "skins";
+    });
     await listen<Progress>("progress", (e) => {
       this.progress[e.payload.instance] = e.payload;
     });

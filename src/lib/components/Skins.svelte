@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import { app } from "$lib/state.svelte";
   import { api, type LibrarySkin, type SkinProfile } from "$lib/api";
   import Icon from "./Icon.svelte";
@@ -14,8 +15,12 @@
   let working = $state(false);
   let error = $state<string | null>(null);
 
-  // Subida de una skin nueva
-  let upload = $state<{ path: string; dataUrl: string; variant: "classic" | "slim"; name: string; save: boolean } | null>(null);
+  // Skin nueva por aplicar: de un archivo del PC o de NameMC
+  type Source = { kind: "file"; path: string } | { kind: "namemc"; reference: string };
+  let upload = $state<{ source: Source; dataUrl: string; variant: "classic" | "slim"; name: string; save: boolean } | null>(null);
+
+  let link = $state("");
+  let fetching = $state(false);
 
   const activeCape = $derived(profile?.capes.find((c) => c.active) ?? null);
 
@@ -54,7 +59,59 @@
     try {
       const dataUrl = await api.skinReadFile(path);
       const file = path.split(/[\\/]/).pop()?.replace(/\.png$/i, "") ?? "Mi skin";
-      upload = { path, dataUrl, variant: "classic", name: file, save: true };
+      upload = { source: { kind: "file", path }, dataUrl, variant: await guessVariant(dataUrl), name: file, save: true };
+    } catch (e) {
+      app.notify("error", String(e));
+    }
+  }
+
+  /** Las skins "delgadas" (Alex) dejan transparente la columna 54 del brazo derecho. */
+  async function guessVariant(dataUrl: string): Promise<"classic" | "slim"> {
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    if (img.height !== 64) return "classic";
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const a = ctx.getImageData(54, 20, 2, 12).data;
+    for (let i = 3; i < a.length; i += 4) if (a[i] !== 0) return "classic";
+    return "slim";
+  }
+
+  /** Abre la vista previa de una skin de NameMC (enlace pegado, nombre o elegida en la ventana). */
+  async function fromNamemc(input: string) {
+    fetching = true;
+    try {
+      const sk = await api.namemcPreview(input);
+      upload = {
+        source: { kind: "namemc", reference: sk.reference },
+        dataUrl: sk.dataUrl,
+        variant: sk.variant ?? (await guessVariant(sk.dataUrl)),
+        name: sk.label,
+        save: true,
+      };
+      link = "";
+    } catch (e) {
+      app.notify("error", String(e));
+    } finally {
+      fetching = false;
+    }
+  }
+
+  // Cuando se elige una skin en la ventana de NameMC.
+  $effect(() => {
+    const pick = app.namemcPick;
+    if (pick && profile && !fetching) {
+      app.namemcPick = null;
+      fromNamemc(pick);
+    }
+  });
+
+  async function openNamemc() {
+    try {
+      await api.namemcOpen();
     } catch (e) {
       app.notify("error", String(e));
     }
@@ -64,7 +121,12 @@
     if (!upload) return;
     const u = upload;
     upload = null;
-    await run(() => api.skinUpload(u.path, u.variant, u.save ? u.name : null), "¡Skin cambiada! Se verá en tu próxima partida.");
+    const saveAs = u.save ? u.name : null;
+    const src = u.source;
+    await run(
+      () => (src.kind === "file" ? api.skinUpload(src.path, u.variant, saveAs) : api.namemcApply(src.reference, u.variant, saveAs)),
+      "¡Skin cambiada! Se verá en tu próxima partida.",
+    );
     if (u.save) library = await api.skinLibrary();
   }
 
@@ -107,12 +169,30 @@
     <div class="side">
       <div class="card block">
         <h2>Tu skin</h2>
-        <p class="muted">Sube un PNG de 64×64. Puedes descargar skins de sitios como NameMC o The Skindex.</p>
+        <p class="muted">Sube un PNG de 64×64 desde tu PC.</p>
         <div class="row">
           <button class="btn primary" disabled={working} onclick={pickFile}><Icon name="upload" size={16} /> Subir skin…</button>
           <button class="btn" disabled={working} onclick={() => run(api.skinReset, "Skin restablecida.")}><Icon name="refresh" size={16} /> Restablecer</button>
           {#if working}<span class="spinner"></span>{/if}
         </div>
+      </div>
+
+      <div class="card block">
+        <h2>Skins de NameMC</h2>
+        <p class="muted">
+          Explora skins en NameMC y toca <b>Usar esta skin en TiquiLauncher</b>. También puedes pegar aquí el enlace de una skin
+          o el nombre de un jugador para copiar su skin.
+        </p>
+        <div class="row">
+          <button class="btn primary" onclick={openNamemc}><Icon name="compass" size={16} /> Explorar NameMC</button>
+        </div>
+        <form class="row link" onsubmit={(e) => { e.preventDefault(); if (link.trim()) fromNamemc(link); }}>
+          <input bind:value={link} placeholder="Enlace de NameMC o nombre de jugador" spellcheck="false" disabled={fetching} />
+          <button class="btn" type="submit" disabled={fetching || !link.trim()}>
+            {#if fetching}<span class="spinner"></span>{:else}<Icon name="download" size={16} />{/if} Ver skin
+          </button>
+        </form>
+        <small class="credit">Skins de la comunidad de <button class="linkish" onclick={() => openUrl("https://namemc.com").catch(() => {})}>NameMC</button>. TiquiLauncher no está afiliado a NameMC.</small>
       </div>
 
       <div class="card block">
@@ -258,6 +338,20 @@
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
+  }
+  .link input {
+    flex: 1;
+    min-width: 0;
+  }
+  .credit {
+    font-size: 11px;
+    color: var(--faint);
+  }
+  .credit .linkish {
+    font: inherit;
+    padding: 0;
+    color: inherit;
+    text-decoration: underline;
   }
   .cape {
     display: flex;

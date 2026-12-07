@@ -7,6 +7,7 @@ mod launch;
 mod loader;
 mod modrinth;
 mod mojang;
+mod namemc;
 mod skins;
 mod textures;
 
@@ -255,6 +256,37 @@ async fn skin_use_library(
     skins::upload(&auth_state, &root, bytes, &variant).await.map_err(err)
 }
 
+// En Windows, crear una ventana desde un comando síncrono la deja en blanco: tiene que ser async.
+#[tauri::command]
+async fn namemc_open(app: AppHandle) -> CmdResult<()> {
+    namemc::open_window(&app).map_err(err)
+}
+
+/// Recibe un enlace de NameMC (skin o perfil), un nombre de jugador o una referencia
+/// ("skin:<hash>" / "player:<nombre>") y devuelve la skin para la vista previa.
+#[tauri::command]
+async fn namemc_preview(link: String) -> CmdResult<namemc::NamemcSkin> {
+    let pick = namemc::Pick::from_ref(&link).or_else(|_| namemc::parse_link(&link)).map_err(err)?;
+    namemc::preview(pick).await.map_err(err)
+}
+
+#[tauri::command]
+async fn namemc_apply(
+    app: AppHandle,
+    auth_state: State<'_, Arc<AuthState>>,
+    reference: String,
+    variant: String,
+    save_as: Option<String>,
+) -> CmdResult<skins::SkinProfile> {
+    let root = root(&app)?;
+    let pick = namemc::Pick::from_ref(&reference).map_err(err)?;
+    let (bytes, _, _) = namemc::download(&pick).await.map_err(err)?;
+    if let Some(name) = save_as {
+        skins::library_add(&root, &bytes, &name, &variant).map_err(err)?;
+    }
+    skins::upload(&auth_state, &root, bytes, &variant).await.map_err(err)
+}
+
 #[tauri::command]
 async fn skin_reset(app: AppHandle, auth_state: State<'_, Arc<AuthState>>) -> CmdResult<skins::SkinProfile> {
     skins::reset(&auth_state, &root(&app)?).await.map_err(err)
@@ -367,6 +399,14 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Arc::new(Runner::default()))
         .manage(Arc::new(AuthState::default()))
+        // Al cerrar el launcher se cierra también la ventana de NameMC.
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                if let Some(w) = window.app_handle().get_webview_window("namemc") {
+                    let _ = w.close();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             app_info,
             get_versions,
@@ -391,6 +431,9 @@ pub fn run() {
             skin_upload,
             skin_use_library,
             skin_reset,
+            namemc_open,
+            namemc_preview,
+            namemc_apply,
             cape_set,
             skin_library,
             skin_library_delete,
