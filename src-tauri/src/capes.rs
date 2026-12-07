@@ -1,8 +1,10 @@
 //! Capas de TiquiLauncher.
 //!
 //! - El catálogo y la capa de cada jugador viven en el servidor `cloudflare/capes`.
-//! - Para cambiar la capa se demuestra la identidad con el sistema de Mojang (join + hasJoined),
-//!   igual que al entrar a un servidor de Minecraft: el token de la cuenta solo va a Mojang.
+//! - Para cambiar la capa se demuestra la identidad con el certificado de jugador de Mojang
+//!   (ver `set`): el token de la cuenta solo va a Mojang.
+//! - Cada capa tiene `<id>.hd.png` (textura de 64·s × 32·s) y, si es animada, `<id>.anim.png`
+//!   (la cara de afuera de cada fotograma, 10s × 16s, una debajo de otra).
 //! - En el juego las dibuja el mod TiquiCapes (`mod/tiquicapes`), que el launcher copia a las
 //!   instancias Fabric/Quilt de las versiones soportadas.
 
@@ -23,11 +25,31 @@ const MOD_FILE: &str = "tiquicapes.jar";
 /// Jars del mod incluidos en el launcher, por versión de Minecraft.
 const MOD_JARS: &[(&str, &[u8])] = &[("26.3", include_bytes!("../mods/tiquicapes-26.3.jar"))];
 
+fn one() -> u32 {
+    1
+}
+fn hundred() -> u32 {
+    100
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Cape {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub collection: String,
+    #[serde(default)]
+    pub series: String,
+    /// La textura mide 64·scale × 32·scale.
+    #[serde(default = "one")]
+    pub scale: u32,
+    /// 1 = capa fija.
+    #[serde(default = "one")]
+    pub frames: u32,
+    #[serde(default = "hundred")]
+    pub frame_ms: u32,
+    /// Textura completa (primer fotograma) como data URL.
     #[serde(default)]
     pub data_url: String,
 }
@@ -35,6 +57,11 @@ pub struct Cape {
 fn cache() -> &'static Mutex<Option<Vec<Cape>>> {
     static C: OnceLock<Mutex<Option<Vec<Cape>>>> = OnceLock::new();
     C.get_or_init(|| Mutex::new(None))
+}
+
+async fn image(path: &str) -> Result<String> {
+    let bytes = http().get(format!("{API}/v1/capes/{path}")).send().await?.error_for_status()?.bytes().await?;
+    Ok(crate::skins::data_url(&bytes))
 }
 
 fn valid_id(id: &str) -> bool {
@@ -55,14 +82,33 @@ pub async fn catalog() -> Result<Vec<Cape>> {
         .context("No se pudo cargar el catálogo de capas")?
         .json()
         .await?;
-    let mut out = Vec::new();
-    for mut c in list.into_iter().filter(|c| valid_id(&c.id)) {
-        let bytes = http().get(format!("{API}/v1/capes/{}.png", c.id)).send().await?.error_for_status()?.bytes().await?;
-        c.data_url = crate::skins::data_url(&bytes);
-        out.push(c);
-    }
+    use futures::stream::{self, StreamExt, TryStreamExt};
+    let out: Vec<Cape> = stream::iter(list.into_iter().filter(|c| valid_id(&c.id) && (1..=16).contains(&c.scale)))
+        .map(|mut c| async move {
+            c.data_url = image(&format!("{}.hd.png", c.id)).await?;
+            anyhow::Ok(c)
+        })
+        .buffered(12)
+        .try_collect()
+        .await
+        .context("No se pudieron cargar las imágenes de las capas")?;
     *guard = Some(out.clone());
     Ok(out)
+}
+
+/// Fotogramas de una capa animada (data URL), para la vista 3D.
+pub async fn frames(id: &str) -> Result<String> {
+    static C: OnceLock<Mutex<std::collections::HashMap<String, String>>> = OnceLock::new();
+    if !valid_id(id) {
+        bail!("Capa inválida");
+    }
+    let mut cache = C.get_or_init(Default::default).lock().await;
+    if let Some(u) = cache.get(id) {
+        return Ok(u.clone());
+    }
+    let url = image(&format!("{id}.anim.png")).await?;
+    cache.insert(id.to_string(), url.clone());
+    Ok(url)
 }
 
 /// Capa de TiquiLauncher que tiene puesta la cuenta (o None).

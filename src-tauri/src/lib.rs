@@ -265,6 +265,11 @@ async fn capes_catalog() -> CmdResult<Vec<capes::Cape>> {
 }
 
 #[tauri::command]
+async fn capes_frames(id: String) -> CmdResult<String> {
+    capes::frames(&id).await.map_err(err)
+}
+
+#[tauri::command]
 async fn capes_current(app: AppHandle) -> CmdResult<Option<String>> {
     let Some(acc) = auth::saved_account(&root(&app)?) else { return Ok(None) };
     capes::current(&acc.uuid).await.map_err(err)
@@ -457,6 +462,7 @@ pub fn run() {
             skin_reset,
             namemc_open,
             capes_catalog,
+            capes_frames,
             capes_current,
             capes_set,
             capes_versions,

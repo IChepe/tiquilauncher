@@ -1,6 +1,7 @@
 // Servidor de capas de TiquiLauncher.
 //
-// - Las imágenes de las capas se sirven como archivos estáticos: /v1/capes/<id>.png
+// - Las imágenes de las capas se sirven como archivos estáticos: /v1/capes/<id>.png (64×32),
+//   <id>.hd.png (textura completa) y <id>.anim.png (fotogramas de las animadas).
 // - Cualquiera puede preguntar qué capa usa un jugador: GET /v1/players/<uuid>
 // - Para cambiar TU capa hay que demostrar que eres dueño de la cuenta, con el certificado de
 //   jugador que Mojang le da a cada cuenta (el mismo que Minecraft usa para firmar el chat):
@@ -103,8 +104,12 @@ export default {
       const uuid = normUuid(m[1]);
       if (!uuid) return json({ error: "UUID inválido" }, 400);
       const row = await env.DB.prepare("SELECT cape FROM capes WHERE uuid = ?").bind(uuid).first();
-      const cape = row && CAPES.some((c) => c.id === row.cape) ? row.cape : null;
-      return json({ cape }, 200, { "Cache-Control": "public, max-age=60" });
+      const info = row && CAPES.find((c) => c.id === row.cape);
+      // scale/frames/frameMs: cómo cargar <id>.hd.png y <id>.anim.png (mod 1.1+; el 1.0 solo lee "cape").
+      const body = info
+        ? { cape: info.id, scale: info.scale, frames: info.frames, frameMs: info.frameMs ?? 100 }
+        : { cape: null };
+      return json(body, 200, { "Cache-Control": "public, max-age=60" });
     }
 
     // Cambiar mi capa:

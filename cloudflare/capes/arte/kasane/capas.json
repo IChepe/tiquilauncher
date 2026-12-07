@@ -1,0 +1,1050 @@
+{
+ "frames": 40,
+ "frameMs": 100,
+ "capes": [
+  {
+   "id": "torii_carmesi",
+   "num": 1,
+   "name": "Torii carmesí",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "grulla_de_jade",
+   "num": 2,
+   "name": "Grulla de jade",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "fuji_al_alba",
+   "num": 3,
+   "name": "Fuji al alba",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "koi_dorado",
+   "num": 4,
+   "name": "Koi dorado",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "kitsune_de_marfil",
+   "num": 5,
+   "name": "Kitsune de marfil",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "lluvia_de_sakura",
+   "num": 6,
+   "name": "Lluvia de sakura",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "fuego_de_papel",
+   "num": 7,
+   "name": "Fuego de papel",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "marea_lunar",
+   "num": 8,
+   "name": "Marea lunar",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "noche_de_luciernagas",
+   "num": 9,
+   "name": "Noche de luciérnagas",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "humo_violeta",
+   "num": 10,
+   "name": "Humo violeta",
+   "collection": "KASANE",
+   "series": "Edición especial",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "ciruela_en_flor",
+   "num": 11,
+   "name": "Ciruela en flor",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "brote_de_bambu",
+   "num": 12,
+   "name": "Brote de bambú",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "camino_de_te",
+   "num": 13,
+   "name": "Camino de té",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "loto_rosa",
+   "num": 14,
+   "name": "Loto rosa",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "carpa_entre_juncos",
+   "num": 15,
+   "name": "Carpa entre juncos",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "abanico_de_seda",
+   "num": 16,
+   "name": "Abanico de seda",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "lirio_de_estanque",
+   "num": 17,
+   "name": "Lirio de estanque",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "jardin_de_piedra",
+   "num": 18,
+   "name": "Jardín de piedra",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "polen_dorado",
+   "num": 19,
+   "name": "Polen dorado",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "campana_de_viento",
+   "num": 20,
+   "name": "Campana de viento",
+   "collection": "KASANE",
+   "series": "Jardines de primavera",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "fuji_nevado",
+   "num": 21,
+   "name": "Fuji nevado",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "ola_esmeralda",
+   "num": 22,
+   "name": "Ola esmeralda",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "islas_de_niebla",
+   "num": 23,
+   "name": "Islas de niebla",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "cascada_azul",
+   "num": 24,
+   "name": "Cascada azul",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "puerto_bermellon",
+   "num": 25,
+   "name": "Puerto bermellón",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "grulla_sobre_el_mar",
+   "num": 26,
+   "name": "Grulla sobre el mar",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "nieve_temprana",
+   "num": 27,
+   "name": "Nieve temprana",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "coral_del_alba",
+   "num": 28,
+   "name": "Coral del alba",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "cometa_marina",
+   "num": 29,
+   "name": "Cometa marina",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "ultima_luz",
+   "num": 30,
+   "name": "Última luz",
+   "collection": "KASANE",
+   "series": "Montaña y marea",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "festival_de_verano",
+   "num": 31,
+   "name": "Festival de verano",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "callejon_indigo",
+   "num": 32,
+   "name": "Callejón índigo",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "pagoda_al_ocaso",
+   "num": 33,
+   "name": "Pagoda al ocaso",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "sello_de_tinta",
+   "num": 34,
+   "name": "Sello de tinta",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "paraguas_de_papel",
+   "num": 35,
+   "name": "Paraguas de papel",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "farol_de_cobre",
+   "num": 36,
+   "name": "Farol de cobre",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "puente_rojo",
+   "num": 37,
+   "name": "Puente rojo",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "fuegos_del_rio",
+   "num": 38,
+   "name": "Fuegos del río",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "taberna_de_papel",
+   "num": 39,
+   "name": "Taberna de papel",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "cometa_de_feria",
+   "num": 40,
+   "name": "Cometa de feria",
+   "collection": "KASANE",
+   "series": "Faroles de medianoche",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "nekomata",
+   "num": 41,
+   "name": "Nekomata",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "oni_escarlata",
+   "num": 42,
+   "name": "Oni escarlata",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "kitsune_del_bosque",
+   "num": 43,
+   "name": "Kitsune del bosque",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "portal_de_niebla",
+   "num": 44,
+   "name": "Portal de niebla",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "yurei_de_nieve",
+   "num": 45,
+   "name": "Yūrei de nieve",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "cuervo_lunar",
+   "num": 46,
+   "name": "Cuervo lunar",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "joya_de_dragon",
+   "num": 47,
+   "name": "Joya de dragón",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "espiritu_del_rio",
+   "num": 48,
+   "name": "Espíritu del río",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "baku_del_sueno",
+   "num": 49,
+   "name": "Baku del sueño",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "fuego_errante",
+   "num": 50,
+   "name": "Fuego errante",
+   "collection": "KASANE",
+   "series": "Archivo sobrenatural",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "olas_seigaiha",
+   "num": 51,
+   "name": "Olas seigaiha",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "lino_asanoha",
+   "num": 52,
+   "name": "Lino asanoha",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "damasco_de_ciruela",
+   "num": 53,
+   "name": "Damasco de ciruela",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "escamas_de_cobre",
+   "num": 54,
+   "name": "Escamas de cobre",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "trama_de_bambu",
+   "num": 55,
+   "name": "Trama de bambú",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "ajedrez_anil",
+   "num": 56,
+   "name": "Ajedrez añil",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "nubes_de_seda",
+   "num": 57,
+   "name": "Nubes de seda",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "veta_de_madera",
+   "num": 58,
+   "name": "Veta de madera",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "puntada_sashiko",
+   "num": 59,
+   "name": "Puntada sashiko",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "hexagonos_de_jade",
+   "num": 60,
+   "name": "Hexágonos de jade",
+   "collection": "KASANE",
+   "series": "Tejidos del taller",
+   "w": 20,
+   "h": 32
+  },
+  {
+   "id": "camelia_de_ceniza",
+   "num": 61,
+   "name": "Camelia de ceniza",
+   "collection": "KASANE Noir",
+   "series": "Plata",
+   "w": 35,
+   "h": 56
+  },
+  {
+   "id": "polilla_lunar",
+   "num": 62,
+   "name": "Polilla lunar",
+   "collection": "KASANE Noir",
+   "series": "Plata",
+   "w": 35,
+   "h": 56
+  },
+  {
+   "id": "lirio_espectral",
+   "num": 63,
+   "name": "Lirio espectral",
+   "collection": "KASANE Noir",
+   "series": "Plata",
+   "w": 35,
+   "h": 56
+  },
+  {
+   "id": "contacto_cero",
+   "num": 64,
+   "name": "Contacto cero",
+   "collection": "KASANE Noir",
+   "series": "Interferencia",
+   "w": 35,
+   "h": 56
+  },
+  {
+   "id": "eclipse_03",
+   "num": 65,
+   "name": "Eclipse 03",
+   "collection": "KASANE Noir",
+   "series": "Interferencia",
+   "w": 35,
+   "h": 56
+  },
+  {
+   "id": "senal_fantasma",
+   "num": 66,
+   "name": "Señal fantasma",
+   "collection": "KASANE Noir",
+   "series": "Interferencia",
+   "w": 35,
+   "h": 56
+  },
+  {
+   "id": "semilla_al_viento",
+   "num": 67,
+   "name": "Semilla al viento",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "helecho_fosil",
+   "num": 68,
+   "name": "Helecho fósil",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "ginkgo_de_escarcha",
+   "num": 69,
+   "name": "Ginkgo de escarcha",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "setas_de_humo",
+   "num": 70,
+   "name": "Setas de humo",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "cardo_lunar",
+   "num": 71,
+   "name": "Cardo lunar",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "capsulas_de_opio",
+   "num": 72,
+   "name": "Cápsulas de opio",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "algodon_de_invierno",
+   "num": 73,
+   "name": "Algodón de invierno",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "hiedra_ceniza",
+   "num": 74,
+   "name": "Hiedra ceniza",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "raiz_suspendida",
+   "num": 75,
+   "name": "Raíz suspendida",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "espiga_de_niebla",
+   "num": 76,
+   "name": "Espiga de niebla",
+   "collection": "KASANE Umbral",
+   "series": "Herbario de sombra",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "lince_boreal",
+   "num": 77,
+   "name": "Lince boreal",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "vibora_de_sal",
+   "num": 78,
+   "name": "Víbora de sal",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "ciervo_de_bruma",
+   "num": 79,
+   "name": "Ciervo de bruma",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "murcielago_blanco",
+   "num": 80,
+   "name": "Murciélago blanco",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "rastro_de_lobo",
+   "num": 81,
+   "name": "Rastro de lobo",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "medusa_artica",
+   "num": 82,
+   "name": "Medusa ártica",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "nautilo_fosil",
+   "num": 83,
+   "name": "Nautilo fósil",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "escarabajo_de_luz",
+   "num": 84,
+   "name": "Escarabajo de luz",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "buho_de_insomnio",
+   "num": 85,
+   "name": "Búho de insomnio",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "liebre_polar",
+   "num": 86,
+   "name": "Liebre polar",
+   "collection": "KASANE Umbral",
+   "series": "Fauna de medianoche",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "arena_quieta",
+   "num": 87,
+   "name": "Arena quieta",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "llave_de_cuarzo",
+   "num": 88,
+   "name": "Llave de cuarzo",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "campana_muda",
+   "num": 89,
+   "name": "Campana muda",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "norte_perdido",
+   "num": 90,
+   "name": "Norte perdido",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "espejo_velado",
+   "num": 91,
+   "name": "Espejo velado",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "eslabon_roto",
+   "num": 92,
+   "name": "Eslabón roto",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "caliz_de_estano",
+   "num": 93,
+   "name": "Cáliz de estaño",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "vela_de_vigilia",
+   "num": 94,
+   "name": "Vela de vigilia",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "corona_hueca",
+   "num": 95,
+   "name": "Corona hueca",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "tomo_sellado",
+   "num": 96,
+   "name": "Tomo sellado",
+   "collection": "KASANE Umbral",
+   "series": "Relicario de plata",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "faro_de_la_orilla",
+   "num": 97,
+   "name": "Faro de la orilla",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "dolmen_de_hielo",
+   "num": 98,
+   "name": "Dolmen de hielo",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "canon_de_ceniza",
+   "num": 99,
+   "name": "Cañón de ceniza",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "observatorio_norte",
+   "num": 100,
+   "name": "Observatorio norte",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "grieta_del_glaciar",
+   "num": 101,
+   "name": "Grieta del glaciar",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "viaducto_vacio",
+   "num": 102,
+   "name": "Viaducto vacío",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "cristal_con_lluvia",
+   "num": 103,
+   "name": "Cristal con lluvia",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "dunas_de_grafito",
+   "num": 104,
+   "name": "Dunas de grafito",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "gruta_de_escarcha",
+   "num": 105,
+   "name": "Gruta de escarcha",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "crater_blanco",
+   "num": 106,
+   "name": "Cráter blanco",
+   "collection": "KASANE Umbral",
+   "series": "Paisajes en negativo",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "cinta_magnetica",
+   "num": 107,
+   "name": "Cinta magnética",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "antena_caida",
+   "num": 108,
+   "name": "Antena caída",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "sector_danado",
+   "num": 109,
+   "name": "Sector dañado",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "monitor_sin_canal",
+   "num": 110,
+   "name": "Monitor sin canal",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "cursor_perdido",
+   "num": 111,
+   "name": "Cursor perdido",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "pico_de_voltaje",
+   "num": 112,
+   "name": "Pico de voltaje",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "cubo_fuera_de_fase",
+   "num": 113,
+   "name": "Cubo fuera de fase",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "reloj_desfasado",
+   "num": 114,
+   "name": "Reloj desfasado",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "codigo_ilegible",
+   "num": 115,
+   "name": "Código ilegible",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  },
+  {
+   "id": "bucle_imposible",
+   "num": 116,
+   "name": "Bucle imposible",
+   "collection": "KASANE Umbral",
+   "series": "Ruido de señal",
+   "w": 32,
+   "h": 52
+  }
+ ]
+}

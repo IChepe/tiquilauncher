@@ -30,7 +30,32 @@
   let capeVersions = $state<string[]>([]);
   let capeError = $state<string | null>(null);
   let capeSaving = $state(false);
-  const myCapeData = $derived(tiquiCapes.find((c) => c.id === myCape)?.dataUrl ?? null);
+  // Capa que se está viendo en 3D antes de ponérsela (null = la que uno tiene)
+  let previewCape = $state<string | null>(null);
+  const shownCape = $derived(tiquiCapes.find((c) => c.id === (previewCape ?? myCape)) ?? null);
+  const previewing = $derived(tiquiCapes.find((c) => c.id === previewCape) ?? null);
+  // Colecciones en el orden del catálogo
+  const collections = $derived.by(() => {
+    const groups = new Map<string, TiquiCape[]>();
+    for (const c of tiquiCapes) {
+      const key = c.collection || "TiquiLauncher";
+      groups.set(key, [...(groups.get(key) ?? []), c]);
+    }
+    return [...groups];
+  });
+
+  // Fotogramas de la capa animada que se ve en 3D
+  let strips = $state<Record<string, string>>({});
+  const capeAnim = $derived.by(() => {
+    const c = shownCape;
+    if (!c || c.frames <= 1 || !strips[c.id]) return null;
+    return { strip: strips[c.id], scale: c.scale, frames: c.frames, frameMs: c.frameMs };
+  });
+  $effect(() => {
+    const c = shownCape;
+    if (!c || c.frames <= 1 || c.id in strips) return;
+    api.capesFrames(c.id).then((url) => (strips = { ...strips, [c.id]: url }), () => {});
+  });
 
   async function loadCapes() {
     capeError = null;
@@ -45,6 +70,7 @@
     capeSaving = true;
     try {
       myCape = await api.capesSet(id);
+      previewCape = null;
       app.notify("ok", id ? "¡Capa puesta! Los jugadores con TiquiLauncher la verán." : "Capa de TiquiLauncher quitada.");
     } catch (e) {
       app.notify("error", String(e));
@@ -191,7 +217,7 @@
   <section class="skins">
     <div class="stage card">
       <div class="glow" aria-hidden="true"></div>
-      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={myCapeData ?? activeCape?.dataUrl ?? null} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
+      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={shownCape?.dataUrl ?? activeCape?.dataUrl ?? null} {capeAnim} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
       <div class="nameplate">
         <strong>{profile.name}</strong>
         <small>Modelo {profile.skin?.variant === "slim" ? "delgado (Alex)" : "clásico (Steve)"}</small>
@@ -261,18 +287,45 @@
         {:else if !tiquiCapes.length}
           <div class="row"><span class="spinner"></span></div>
         {:else}
+          <p class="muted small">Toca una capa para verla en 3D; las animadas se mueven.</p>
+          {#if previewing}
+            <div class="preview-bar">
+              <div>
+                <strong>{previewing.name}</strong>
+                <small>{[previewing.collection, previewing.series].filter(Boolean).join(" · ")}</small>
+              </div>
+              <button class="btn" disabled={capeSaving} onclick={() => (previewCape = null)}>Cancelar</button>
+              <button class="btn primary" disabled={capeSaving} onclick={() => chooseCape(previewing.id)}>
+                {#if capeSaving}<span class="spinner"></span>{:else}<Icon name="check" size={16} />{/if} Ponérmela
+              </button>
+            </div>
+          {/if}
           <div class="capes">
-            <button class="cape" class:on={!myCape} disabled={capeSaving} onclick={() => myCape && chooseCape(null)}>
+            <button class="cape" class:on={!myCape} disabled={capeSaving} onclick={() => { previewCape = null; if (myCape) chooseCape(null); }}>
               <div class="cape-img none"><Icon name="x" size={18} /></div>
               <span>Ninguna</span>
             </button>
-            {#each tiquiCapes as c (c.id)}
-              <button class="cape" class:on={myCape === c.id} disabled={capeSaving} onclick={() => myCape !== c.id && chooseCape(c.id)}>
-                <div class="cape-img" style:background-image="url({c.dataUrl})"></div>
-                <span>{c.name}</span>
-              </button>
-            {/each}
           </div>
+          {#each collections as [name, list] (name)}
+            <h3 class="collection">{name} <small>{list.length}</small></h3>
+            <div class="capes">
+              {#each list as c (c.id)}
+                <button
+                  class="cape"
+                  class:on={myCape === c.id}
+                  class:viewing={previewCape === c.id}
+                  title={[c.name, c.series].filter(Boolean).join(" · ")}
+                  disabled={capeSaving}
+                  onclick={() => (previewCape = c.id === myCape ? null : c.id)}
+                >
+                  <div class="cape-img" style:background-image="url({c.dataUrl})">
+                    {#if c.frames > 1}<span class="anim" title="Animada">▶</span>{/if}
+                  </div>
+                  <span>{c.name}</span>
+                </button>
+              {/each}
+            </div>
+          {/each}
         {/if}
       </div>
 
@@ -429,6 +482,43 @@
   .cape.on {
     border-color: var(--accent);
   }
+  .cape.viewing {
+    border-color: var(--muted);
+    border-style: dashed;
+  }
+  .collection {
+    margin: 14px 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .collection small {
+    color: var(--faint);
+    font-weight: 400;
+  }
+  .small {
+    font-size: 12px;
+  }
+  .preview-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-3);
+  }
+  .preview-bar > div {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .preview-bar small {
+    color: var(--muted);
+  }
   .cape span {
     max-width: 100%;
     white-space: nowrap;
@@ -437,12 +527,26 @@
   }
   /* La capa frontal ocupa (1,1)-(11,17) de una textura de 64×32: se recorta con background. */
   .cape-img {
+    position: relative;
     width: 40px;
     height: 64px;
     border-radius: 4px;
     image-rendering: pixelated;
     background-size: 256px 128px;
     background-position: -4px -4px;
+  }
+  .anim {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    font-size: 8px;
+    color: #fff;
+    background: var(--accent);
   }
   .cape-img.none {
     display: grid;

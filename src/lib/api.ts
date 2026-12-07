@@ -44,7 +44,19 @@ export type SkinProfile = {
   skin: { variant: "classic" | "slim"; dataUrl: string } | null;
   capes: { id: string; alias: string; active: boolean; dataUrl: string }[];
 };
-export type TiquiCape = { id: string; name: string; dataUrl: string };
+export type TiquiCape = {
+  id: string;
+  name: string;
+  collection: string;
+  series: string;
+  /** La textura mide 64·scale × 32·scale. */
+  scale: number;
+  /** 1 = capa fija. */
+  frames: number;
+  frameMs: number;
+  /** Textura completa (primer fotograma). */
+  dataUrl: string;
+};
 export type LibrarySkin = { id: string; name: string; variant: "classic" | "slim"; added: number; dataUrl: string };
 
 export type ContentKind = "mod" | "modpack" | "resourcepack" | "shader" | "datapack";
@@ -98,6 +110,8 @@ export const api = {
     invoke<SkinProfile>("skin_upload", { path, variant, saveAs }),
   skinUseLibrary: (id: string) => invoke<SkinProfile>("skin_use_library", { id }),
   capesCatalog: () => invoke<TiquiCape[]>("capes_catalog"),
+  /** Caras de afuera de cada fotograma (10·scale × 16·scale cada una), de arriba a abajo. */
+  capesFrames: (id: string) => invoke<string>("capes_frames", { id }),
   capesCurrent: () => invoke<string | null>("capes_current"),
   capesSet: (cape: string | null) => invoke<string | null>("capes_set", { cape }),
   capesVersions: () => invoke<string[]>("capes_versions"),

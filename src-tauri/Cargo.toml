@@ -1,6 +1,6 @@
 [package]
 name = "tiquilauncher"
-version = "0.6.1"
+version = "0.7.0"
 description = "TiquiLauncher - launcher moderno y ligero"
 authors = ["TiquiLauncher"]
 edition = "2024"

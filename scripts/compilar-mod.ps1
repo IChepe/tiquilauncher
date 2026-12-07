@@ -26,7 +26,7 @@ try {
   Pop-Location
 }
 
-$jar = Get-ChildItem "$tmp\build\libs\tiquicapes-$mc-*.jar" | Where-Object { $_.Name -notmatch "sources" } | Select-Object -First 1
+$jar = Get-ChildItem "$tmp\build\libs\tiquicapes-$mc-*.jar" | Where-Object { $_.Name -notmatch "sources" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $jar) { throw "No se encontró el jar compilado" }
 New-Item -ItemType Directory -Force "$root\src-tauri\mods" | Out-Null
 Copy-Item $jar.FullName "$root\src-tauri\mods\tiquicapes-$mc.jar" -Force
