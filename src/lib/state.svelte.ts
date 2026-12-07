@@ -10,6 +10,7 @@ import {
   type GameState,
   type Instance,
   type ManualFile,
+  type PlayStyle,
   type Progress,
   type Settings,
   type Source,
@@ -24,7 +25,7 @@ class AppState {
   /** Skin elegida en la ventana de NameMC ("skin:<hash>" / "player:<nombre>"), pendiente de abrir en "Tu skin". */
   namemcPick = $state<string | null>(null);
   instances = $state<Instance[]>([]);
-  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true, capes: true });
+  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true, capes: true, playStyle: "tiqui" });
   info = $state({ version: "", curseforge: false });
   /** Cuenta premium. Sin ella se puede explorar el launcher, pero no jugar. */
   account = $state<Account | null>(null);
@@ -120,6 +121,16 @@ class AppState {
 
   async setCapes(on: boolean) {
     const next = { ...this.settings, capes: on };
+    this.settings = next;
+    try {
+      await api.saveSettings(next);
+    } catch (e) {
+      this.notify("error", String(e));
+    }
+  }
+
+  async setPlayStyle(style: PlayStyle) {
+    const next = { ...this.settings, playStyle: style };
     this.settings = next;
     try {
       await api.saveSettings(next);

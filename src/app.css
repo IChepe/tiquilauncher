@@ -1,4 +1,12 @@
 /* Los colores vienen del tema activo (ver src/lib/themes.ts). */
+
+/* Monocraft (SIL OFL 1.1, static/fonts/Monocraft-OFL.txt): letra estilo Minecraft para el botón Jugar. */
+@font-face {
+  font-family: "Monocraft";
+  src: url("/fonts/Monocraft.ttf") format("truetype");
+  font-display: swap;
+}
+
 :root {
   --radius: 14px;
   --radius-sm: 10px;

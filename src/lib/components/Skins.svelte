@@ -276,7 +276,7 @@
       <div class="card block">
         <h2>Capas de TiquiLauncher</h2>
         <p class="muted">
-          Gratis para todos. Las ven los jugadores que usan TiquiLauncher en instancias Fabric o Quilt
+          Gratis para todos. Las ven los jugadores que usan TiquiLauncher en instancias Fabric, Quilt, NeoForge o Forge
           {#if capeVersions.length}({capeVersions.join(", ")}){/if}. Si eliges una, se muestra en lugar de tu capa oficial.
         </p>
         {#if capeError}

@@ -6,7 +6,7 @@ use crate::instances::{self, Instance, Settings};
 use crate::java;
 use crate::loader;
 use crate::mojang::*;
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -166,7 +166,20 @@ pub async fn prepare(
     download::emit_progress(app, id, "Leyendo versión", 0, 0);
     let mut v = load_version_json(root, &inst.version).await?;
 
-    // Fabric / Quilt: su perfil cambia la clase principal y añade librerías y argumentos.
+    // Java (antes que el cargador: el instalador de Forge/NeoForge lo necesita).
+    let java = match settings.java_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(custom) => PathBuf::from(custom),
+        None => {
+            let component = v
+                .java_version
+                .as_ref()
+                .map(|j| j.component.clone())
+                .unwrap_or_else(|| "jre-legacy".into());
+            java::ensure_runtime(app, root, id, &component).await?
+        }
+    };
+
+    // Cargador de mods: su perfil cambia la clase principal y añade librerías y argumentos.
     let mut loader_jvm: Vec<String> = Vec::new();
     if inst.loader != "vanilla" {
         download::emit_progress(app, id, "Preparando cargador de mods", 0, 0);
@@ -174,6 +187,9 @@ pub async fn prepare(
             .loader_version
             .clone()
             .ok_or_else(|| anyhow!("La instancia no tiene versión de {}", inst.loader))?;
+        if loader::uses_installer(&inst.loader) {
+            loader::ensure_installed(app, id, root, &inst.loader, &inst.version, &lv, &java).await?;
+        }
         let profile = loader::load_profile(root, &inst.loader, &inst.version, &lv).await?;
         let keys: HashSet<String> = profile.libraries.iter().map(|l| lib_key(&l.name)).collect();
         v.libraries.retain(|l| !keys.contains(&lib_key(&l.name)));
@@ -239,12 +255,19 @@ pub async fn prepare(
                     .or_else(|| maven_path(&lib.name))
                     .ok_or_else(|| anyhow!("Librería sin ruta: {}", lib.name))?;
                 let p = lib_dir.join(rel);
-                tasks.push(DlTask {
-                    url: art.url.clone(),
-                    path: p.clone(),
-                    sha1: art.sha1.clone(),
-                    size: art.size,
-                });
+                if art.url.is_empty() {
+                    // Generada por el instalador de Forge/NeoForge (el juego parcheado).
+                    if !p.exists() {
+                        bail!("Falta {}; vuelve a abrir la instancia para reinstalar {}", lib.name, loader::display_name(&inst.loader));
+                    }
+                } else {
+                    tasks.push(DlTask {
+                        url: art.url.clone(),
+                        path: p.clone(),
+                        sha1: art.sha1.clone(),
+                        size: art.size,
+                    });
+                }
                 if modern_native {
                     native_jars.push(p.clone());
                 }
@@ -358,19 +381,6 @@ pub async fn prepare(
         }
         game_assets = target;
     }
-
-    // 3. Java
-    let java = match settings.java_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        Some(custom) => PathBuf::from(custom),
-        None => {
-            let component = v
-                .java_version
-                .as_ref()
-                .map(|j| j.component.clone())
-                .unwrap_or_else(|| "jre-legacy".into());
-            java::ensure_runtime(app, root, id, &component).await?
-        }
-    };
 
     // 4. Natives
     download::emit_progress(app, id, "Preparando natives", 0, 0);

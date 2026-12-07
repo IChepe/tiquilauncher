@@ -1,0 +1,21 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/IChepe/tiquilauncher/issues"
+
+[[mods]]
+modId = "tiquicapes"
+version = "${version}"
+displayName = "TiquiCapes"
+authors = "TiquiLauncher"
+description = "Muestra las capas de TiquiLauncher. Lo instala TiquiLauncher automáticamente."
+displayURL = "https://github.com/IChepe/tiquilauncher"
+
+[[mixins]]
+config = "tiquicapes.mixins.json"
+
+[[dependencies.tiquicapes]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft},${minecraft_next})"
+side = "CLIENT"

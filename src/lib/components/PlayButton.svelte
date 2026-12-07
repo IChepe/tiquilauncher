@@ -8,6 +8,8 @@
   const busy = $derived(!!app.busy[instance.id]);
   const running = $derived(!!app.running[instance.id]);
   const progress = $derived(app.progress[instance.id]);
+  /** Estilo Minecraft (Ajustes → Botón Jugar). */
+  const mc = $derived(app.settings.playStyle === "minecraft");
   const pct = $derived(progress && progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : null);
 
   function click(e: MouseEvent) {
@@ -18,16 +20,16 @@
 </script>
 
 {#if mini}
-  <button class="mini" class:running title={running ? "Detener" : app.account ? "Jugar" : "Inicia sesión con Microsoft para jugar"} disabled={busy} onclick={click}>
+  <button class="mini" class:mc class:running title={running ? "Detener" : app.account ? "Jugar" : "Inicia sesión con Microsoft para jugar"} disabled={busy} onclick={click}>
     {#if busy}<span class="spinner small"></span>{:else}<Icon name={running ? "stop" : "play"} size={14} />{/if}
   </button>
 {:else if running}
-  <button class="play running" class:big onclick={click}>
+  <button class="play running" class:mc class:big onclick={click}>
     <Icon name="stop" size={big ? 18 : 15} />
     <span>Detener</span>
   </button>
 {:else}
-  <button class="play" class:big class:busy disabled={busy} onclick={click}>
+  <button class="play" class:mc class:big class:busy disabled={busy} onclick={click}>
     {#if busy}
       <span class="fill" style:width={pct !== null ? `${pct}%` : "100%"} class:indeterminate={pct === null}></span>
       <span class="label">
@@ -145,5 +147,79 @@
   .spinner.small {
     width: 14px;
     height: 14px;
+  }
+  /* ── Estilo Minecraft (mixto): colores del tema, letra pixelada Monocraft, bisel y borde
+     de bloque, una textura suave encima y un "escalón" que se hunde al hacer clic. ── */
+  .mc {
+    --edge: color-mix(in srgb, var(--play-b) 50%, #000);
+    --tex: url("/ui/mc-piedra.svg") 0 0 / 32px 32px;
+    border-radius: 6px;
+    border: 2px solid rgba(0, 0, 0, 0.55);
+    font-family: "Monocraft", var(--mono);
+    font-weight: 400;
+    text-shadow: 2px 2px 0 color-mix(in srgb, var(--edge) 70%, transparent);
+    background: var(--tex), linear-gradient(180deg, var(--play-a), var(--play-b));
+    background-blend-mode: soft-light, normal;
+    image-rendering: pixelated;
+    box-shadow:
+      inset 0 3px 0 rgba(255, 255, 255, 0.35),
+      inset 0 -5px 0 rgba(0, 0, 0, 0.22),
+      0 4px 0 var(--edge),
+      0 8px 18px rgba(0, 0, 0, 0.3);
+    transition: transform 0.08s, filter 0.15s, box-shadow 0.08s;
+  }
+  .mc:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .mc:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow:
+      inset 0 3px 0 rgba(0, 0, 0, 0.2),
+      inset 0 -2px 0 rgba(255, 255, 255, 0.15),
+      0 0 0 var(--edge),
+      0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+  .play.mc {
+    padding-bottom: 3px;
+  }
+  .play.mc.big {
+    padding: 12px 32px 15px 28px;
+    font-size: 18px;
+    line-height: 20px;
+  }
+  .big.mc .word {
+    letter-spacing: 0;
+  }
+  .play.mc.running,
+  .mini.mc.running {
+    --edge: #7a221b;
+    color: #fff;
+    border: 2px solid rgba(0, 0, 0, 0.55);
+    background: var(--tex), linear-gradient(180deg, #ef6b5b, #c23b2f);
+    background-blend-mode: soft-light, normal;
+  }
+  .play.mc.busy {
+    color: #fff;
+    background: var(--tex), rgba(0, 0, 0, 0.45);
+    background-blend-mode: soft-light, normal;
+    border: 2px solid rgba(0, 0, 0, 0.6);
+    box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.25);
+    transform: none;
+  }
+  .mc .fill {
+    background: linear-gradient(180deg, var(--play-a), var(--play-b));
+    opacity: 0.55;
+  }
+  .mc .label {
+    font-weight: 400;
+    font-size: 12px;
+  }
+  .mc .pct {
+    font-weight: 400;
+  }
+  .mini.mc {
+    color: var(--play-ink);
+    border-radius: 6px;
   }
 </style>

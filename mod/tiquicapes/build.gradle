@@ -1,5 +1,7 @@
 // TiquiCapes: muestra las capas de TiquiLauncher en el juego.
-// Solo depende de Fabric Loader (sin Fabric API), así funciona también en Quilt.
+// Un solo jar para Fabric, Quilt, NeoForge y Forge: Minecraft 26.x no viene ofuscado y el mod
+// solo usa clases del juego y un mixin. Cada cargador lee su descriptor (fabric.mod.json,
+// META-INF/neoforge.mods.toml, META-INF/mods.toml); Forge toma el mixin del manifiesto.
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
@@ -13,10 +15,14 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 }
 
+// 26.3 → la siguiente es 26.4 (rango [26.3,26.4) para NeoForge/Forge).
+def mcParts = project.minecraft_version.tokenize('.')
+def mcNext = "${mcParts[0]}.${(mcParts[1] as int) + 1}"
+
 processResources {
-	def props = [version: project.version, minecraft: project.minecraft_version]
+	def props = [version: project.version, minecraft: project.minecraft_version, minecraft_next: mcNext]
 	inputs.properties props
-	filesMatching("fabric.mod.json") {
+	filesMatching(["fabric.mod.json", "META-INF/*.toml"]) {
 		expand props
 	}
 }
@@ -32,6 +38,11 @@ java {
 }
 
 jar {
+	// Las anotaciones @Mod de NeoForge/Forge son copias para compilar; en el juego están las reales.
+	exclude "net/neoforged/**", "net/minecraftforge/**"
+	manifest {
+		attributes "MixinConfigs": "tiquicapes.mixins.json"
+	}
 	from("LICENSE") {
 		rename { "LICENSE_tiquicapes" }
 	}

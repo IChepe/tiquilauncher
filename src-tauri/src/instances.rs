@@ -43,8 +43,10 @@ pub struct Settings {
     pub theme: String,
     /// Animaciones de los banners (rana, lava, sol, bandera). Se pueden apagar.
     pub animations: bool,
-    /// Instalar el mod TiquiCapes en instancias Fabric/Quilt para ver las capas de TiquiLauncher.
+    /// Instalar el mod TiquiCapes en instancias con mods para ver las capas de TiquiLauncher.
     pub capes: bool,
+    /// Estilo del botón Jugar: tiqui | minecraft
+    pub play_style: String,
 }
 
 impl Default for Settings {
@@ -56,6 +58,7 @@ impl Default for Settings {
             theme: "bosque".into(),
             animations: true,
             capes: true,
+            play_style: "tiqui".into(),
         }
     }
 }

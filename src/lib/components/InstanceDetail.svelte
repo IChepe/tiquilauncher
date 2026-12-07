@@ -105,8 +105,8 @@
       <div class="card empty">
         <Icon name="cube" size={30} />
         <strong>Esta instancia es Vanilla</strong>
-        <span>Para usar mods crea una instancia con Fabric o Quilt.</span>
-        <button class="btn primary" onclick={() => (app.showNewInstance = true)}>Nueva instancia con Fabric</button>
+        <span>Para usar mods crea una instancia con Fabric, Quilt, NeoForge o Forge.</span>
+        <button class="btn primary" onclick={() => (app.showNewInstance = true)}>Nueva instancia con mods</button>
       </div>
     {:else if loading && !items.length}
       <div class="empty"><span class="spinner"></span></div>

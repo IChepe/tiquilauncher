@@ -133,13 +133,13 @@
   {#if app.explore.kind === "mod" && target?.loader === "vanilla"}
     <div class="notice">
       <Icon name="cube" size={18} />
-      <span><b>{target.name}</b> es Vanilla y no puede usar mods. Elige una instancia con Fabric o Quilt, o crea una nueva.</span>
+      <span><b>{target.name}</b> es Vanilla y no puede usar mods. Elige una instancia con Fabric, Quilt, NeoForge o Forge, o crea una nueva.</span>
       <button class="btn sm" onclick={() => (app.showNewInstance = true)}>Nueva instancia</button>
     </div>
   {:else if needsTarget && target}
     <p class="hint">Mostrando solo lo compatible con <b>{target.name}</b> (Minecraft {target.version}{app.explore.kind === "mod" ? ` · ${loaderName(target.loader)}` : ""}).</p>
   {:else if app.explore.kind === "modpack"}
-    <p class="hint">Instalar un modpack crea una instancia nueva con todo listo. Por ahora se soportan modpacks de Fabric y Quilt.</p>
+    <p class="hint">Instalar un modpack crea una instancia nueva con todo listo. Se soportan modpacks de Fabric, Quilt, NeoForge y Forge.</p>
   {/if}
 
   {#if cfMissing}

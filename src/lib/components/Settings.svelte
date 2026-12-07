@@ -1,10 +1,15 @@
 <script lang="ts">
-  import { api } from "$lib/api";
+  import { api, type PlayStyle } from "$lib/api";
   import { app } from "$lib/state.svelte";
   import { THEME_LIST } from "$lib/themes";
   import HeroArt from "./HeroArt.svelte";
   import Icon from "./Icon.svelte";
   import DonateCard from "./DonateCard.svelte";
+
+  const PLAY_STYLES: { id: PlayStyle; name: string; desc: string }[] = [
+    { id: "tiqui", name: "TiquiLauncher", desc: "Redondeado, con los colores del tema" },
+    { id: "minecraft", name: "Minecraft", desc: "Letra pixelada y botón de bloque que se hunde al hacer clic" },
+  ];
 
   let ramGb = $state(Math.round(app.settings.ramMb / 1024));
   let javaPath = $state(app.settings.javaPath ?? "");
@@ -46,6 +51,24 @@
   </div>
 
   <div class="card group">
+    <h2>Botón Jugar</h2>
+    <div class="themes">
+      {#each PLAY_STYLES as s (s.id)}
+        <button class="theme" class:on={app.settings.playStyle === s.id} onclick={() => app.setPlayStyle(s.id)}>
+          <div class="thumb sample">
+            <span class="sample-btn {s.id}"><Icon name="play" size={16} />JUGAR</span>
+          </div>
+          <div class="theme-info">
+            <strong>{s.name}</strong>
+            <small>{s.desc}</small>
+          </div>
+          {#if app.settings.playStyle === s.id}<span class="tick"><Icon name="check" size={14} /></span>{/if}
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="card group">
     <h2>Animaciones</h2>
     <div class="anim">
       <div class="who">
@@ -57,7 +80,7 @@
     <div class="anim">
       <div class="who">
         <strong>Capas de TiquiLauncher en el juego</strong>
-        <small>Instala el mod TiquiCapes en tus instancias Fabric y Quilt para ver las capas de los jugadores que usan TiquiLauncher.</small>
+        <small>Instala el mod TiquiCapes en tus instancias con mods (Fabric, Quilt, NeoForge y Forge) para ver las capas de los jugadores que usan TiquiLauncher.</small>
       </div>
       <button class="switch" class:on={app.settings.capes} role="switch" aria-checked={app.settings.capes} aria-label="Capas de TiquiLauncher" onclick={() => app.setCapes(!app.settings.capes)}></button>
     </div>
@@ -161,6 +184,44 @@
   .thumb {
     position: relative;
     height: 92px;
+  }
+  .sample {
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+  }
+  /* Muestras del botón Jugar (copian PlayButton.svelte, en pequeño). */
+  .sample-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 22px;
+    font-size: 14px;
+  }
+  .sample-btn.tiqui {
+    border-radius: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--play-ink);
+    background: linear-gradient(135deg, var(--play-a), var(--play-b));
+    box-shadow: var(--play-shadow);
+  }
+  .sample-btn.minecraft {
+    --edge: color-mix(in srgb, var(--play-b) 50%, #000);
+    padding: 9px 26px 12px;
+    border-radius: 6px;
+    border: 2px solid rgba(0, 0, 0, 0.55);
+    font-family: "Monocraft", var(--mono);
+    color: var(--play-ink);
+    text-shadow: 2px 2px 0 color-mix(in srgb, var(--edge) 70%, transparent);
+    background: url("/ui/mc-piedra.svg") 0 0 / 32px 32px, linear-gradient(180deg, var(--play-a), var(--play-b));
+    background-blend-mode: soft-light, normal;
+    image-rendering: pixelated;
+    box-shadow:
+      inset 0 3px 0 rgba(255, 255, 255, 0.35),
+      inset 0 -5px 0 rgba(0, 0, 0, 0.22),
+      0 4px 0 var(--edge),
+      0 8px 18px rgba(0, 0, 0, 0.3);
   }
   .theme-info {
     display: flex;

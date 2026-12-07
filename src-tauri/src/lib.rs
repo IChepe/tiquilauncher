@@ -73,7 +73,7 @@ fn list_instances(app: AppHandle) -> CmdResult<Vec<Instance>> {
 async fn create_instance(app: AppHandle, name: String, version: String, loader: String) -> CmdResult<Instance> {
     let loader_version = match loader.as_str() {
         "vanilla" => None,
-        "fabric" | "quilt" => Some(loader::latest_version(&loader, &version).await.map_err(err)?),
+        "fabric" | "quilt" | "forge" | "neoforge" => Some(loader::latest_version(&loader, &version).await.map_err(err)?),
         _ => return Err("Cargador no soportado".into()),
     };
     instances::create(&root(&app)?, &name, &version, &loader, loader_version, None).map_err(err)

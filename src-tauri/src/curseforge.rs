@@ -177,8 +177,8 @@ pub async fn search(
         q.push(("gameVersion", gv.to_string()));
     }
     if kind == "modpack" {
-        // Solo modpacks que el launcher puede instalar (Fabric y Quilt).
-        q.push(("modLoaderTypes", "[4,5]".into()));
+        // Solo modpacks que el launcher puede instalar (Forge, Fabric, Quilt y NeoForge).
+        q.push(("modLoaderTypes", "[1,4,5,6]".into()));
     } else if kind == "mod" {
         if let Some(t) = loader.and_then(loader_type) {
             q.push(("modLoaderType", t.to_string()));
@@ -248,7 +248,7 @@ pub async fn install(
 ) -> Result<Vec<String>> {
     modrinth::check_kind(kind)?;
     if kind == "mod" && inst.loader == "vanilla" {
-        bail!("Esta instancia es Vanilla. Crea una instancia con Fabric o Quilt para usar mods.");
+        bail!("Esta instancia es Vanilla. Crea una instancia con Fabric, Quilt, NeoForge o Forge para usar mods.");
     }
     let root_id = parse_id(project)?;
     let inst_dir = instances::instance_dir(root, &inst.id)?;
@@ -342,9 +342,9 @@ pub async fn install_modpack(
     download::emit_progress(app, &key_name, "Buscando la última versión", 0, 0);
 
     let m = get(&format!("/mods/{id}"), &[]).await?["data"].clone();
-    // Algunos modpacks tienen versiones para varios cargadores: se toma la de Fabric o Quilt.
+    // Algunos modpacks tienen versiones para varios cargadores: se toma la más reciente.
     let mut list: Vec<Value> = Vec::new();
-    for lt in ["4", "5"] {
+    for lt in ["1", "4", "5", "6"] {
         let files = get(&format!("/mods/{id}/files"), &[("pageSize", "20".into()), ("modLoaderType", lt.into())]).await?;
         list.extend(files["data"].as_array().cloned().unwrap_or_default());
     }
@@ -382,9 +382,10 @@ pub async fn install_modpack(
     let (loader_name, loader_version) = match primary.split_once('-') {
         Some(("fabric", v)) => ("fabric", v.to_string()),
         Some(("quilt", v)) => ("quilt", v.to_string()),
-        Some(("forge" | "neoforge", _)) => {
-            bail!("Este modpack usa Forge o NeoForge, que todavía no son compatibles. Busca uno para Fabric o Quilt.")
-        }
+        Some(("forge", v)) => ("forge", v.to_string()),
+        // NeoForge para 1.20.1 se publicaba como "neoforge-1.20.1-47.1.x" (era Forge); no se soporta.
+        Some(("neoforge", v)) if !v.contains('-') => ("neoforge", v.to_string()),
+        Some(("neoforge", _)) => bail!("Este modpack usa NeoForge para 1.20.1, que TiquiLauncher no soporta."),
         _ => ("vanilla", String::new()),
     };
 

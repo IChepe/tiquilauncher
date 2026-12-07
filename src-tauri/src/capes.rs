@@ -6,7 +6,7 @@
 //! - Cada capa tiene `<id>.hd.png` (textura de 64·s × 32·s) y, si es animada, `<id>.anim.png`
 //!   (la cara de afuera de cada fotograma, 10s × 16s, una debajo de otra).
 //! - En el juego las dibuja el mod TiquiCapes (`mod/tiquicapes`), que el launcher copia a las
-//!   instancias Fabric/Quilt de las versiones soportadas.
+//!   instancias con mods (Fabric, Quilt, NeoForge y Forge) de las versiones soportadas.
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -212,7 +212,9 @@ fn jar_for(version: &str) -> Option<&'static [u8]> {
 /// Antes de jugar: pone o quita el mod TiquiCapes en la carpeta de mods de la instancia.
 pub fn sync_mod(game_dir: &Path, inst: &Instance, enabled: bool) -> Result<()> {
     let target = game_dir.join("mods").join(MOD_FILE);
-    let jar = if enabled && (inst.loader == "fabric" || inst.loader == "quilt") { jar_for(&inst.version) } else { None };
+    // El mismo jar sirve para los cuatro cargadores (ver mod/tiquicapes/build.gradle).
+    let modded = matches!(inst.loader.as_str(), "fabric" | "quilt" | "neoforge" | "forge");
+    let jar = if enabled && modded { jar_for(&inst.version) } else { None };
     match jar {
         Some(bytes) => {
             if std::fs::read(&target).ok().as_deref() != Some(bytes) {

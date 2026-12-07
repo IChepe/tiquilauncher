@@ -61,8 +61,8 @@ pub async fn search(
         facets.push(vec![format!("versions:{gv}")]);
     }
     if kind == "modpack" {
-        // Solo modpacks que el launcher puede instalar (Fabric y Quilt).
-        facets.push(vec!["categories:fabric".into(), "categories:quilt".into()]);
+        // Solo modpacks que el launcher puede instalar.
+        facets.push(["fabric", "quilt", "forge", "neoforge"].iter().map(|l| format!("categories:{l}")).collect());
     } else if let Some(l) = loader.filter(|l| !l.is_empty() && *l != "vanilla") {
         if kind == "mod" {
             // Los mods de Fabric también funcionan en Quilt.
@@ -190,7 +190,7 @@ pub async fn install(
 ) -> Result<Vec<String>> {
     check_kind(kind)?;
     if kind == "mod" && inst.loader == "vanilla" {
-        bail!("Esta instancia es Vanilla. Crea una instancia con Fabric o Quilt para usar mods.");
+        bail!("Esta instancia es Vanilla. Crea una instancia con Fabric, Quilt, NeoForge o Forge para usar mods.");
     }
     let inst_dir = instances::instance_dir(root, &inst.id)?;
     let mut idx = load_index(&inst_dir);
@@ -366,11 +366,12 @@ pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Res
     let supported = |v: &&Value| {
         v["loaders"]
             .as_array()
-            .is_some_and(|l| l.iter().any(|x| x == "fabric" || x == "quilt"))
+            .is_some_and(|l| l.iter().any(|x| x == "fabric" || x == "quilt" || x == "forge" || x == "neoforge"))
     };
-    let version = versions.iter().find(supported).ok_or_else(|| {
-        anyhow!("Este modpack usa Forge o NeoForge, que todavía no son compatibles. Busca uno para Fabric o Quilt.")
-    })?;
+    let version = versions
+        .iter()
+        .find(supported)
+        .ok_or_else(|| anyhow!("Este modpack usa un cargador que TiquiLauncher todavía no soporta."))?;
     let file = primary_file(version)?;
     let url = file["url"].as_str().unwrap_or_default();
 
@@ -394,8 +395,12 @@ pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Res
         ("fabric", v)
     } else if let Some(v) = deps["quilt-loader"].as_str() {
         ("quilt", v)
+    } else if let Some(v) = deps["neoforge"].as_str() {
+        ("neoforge", v)
+    } else if let Some(v) = deps["forge"].as_str() {
+        ("forge", v)
     } else {
-        bail!("Este modpack usa Forge o NeoForge, que todavía no son compatibles.");
+        bail!("Este modpack usa un cargador que TiquiLauncher todavía no soporta.");
     };
 
     let name = index["name"].as_str().or(proj["title"].as_str()).unwrap_or("Modpack");

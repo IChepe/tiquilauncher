@@ -1,13 +1,26 @@
-//! Cargadores de mods (Fabric y Quilt). Ambos publican un "perfil" JSON que
-//! se combina con el JSON de la versión vanilla: cambia la clase principal y
-//! añade sus librerías y argumentos.
+//! Cargadores de mods.
+//!
+//! - Fabric y Quilt publican un "perfil" JSON que se combina con el JSON de la versión vanilla:
+//!   cambia la clase principal y añade sus librerías y argumentos.
+//! - Forge y NeoForge traen ese perfil dentro de su instalador (`version.json`), pero además
+//!   tienen que parchear el juego: se ejecuta su instalador oficial sin interfaz
+//!   (`--installClient`) sobre la carpeta del launcher, que tiene el mismo formato que .minecraft.
 
 use crate::download::{fetch_json, http};
-use crate::mojang::{Arguments, Library};
+use crate::mojang::{maven_path, Arguments, Library};
 use anyhow::{Context, Result, anyhow, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::path::Path;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+const FORGE_MAVEN: &str = "https://maven.minecraftforge.net/net/minecraftforge/forge";
+const NEOFORGE_MAVEN: &str = "https://maven.neoforged.net/releases/net/neoforged/neoforge";
+
+/// ¿Se instala con el instalador oficial (Forge, NeoForge)?
+pub fn uses_installer(loader: &str) -> bool {
+    matches!(loader, "forge" | "neoforge")
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,12 +44,19 @@ pub fn display_name(loader: &str) -> &str {
     match loader {
         "fabric" => "Fabric",
         "quilt" => "Quilt",
+        "forge" => "Forge",
+        "neoforge" => "NeoForge",
         _ => "Vanilla",
     }
 }
 
 /// Última versión estable del cargador para una versión de Minecraft.
 pub async fn latest_version(loader: &str, mc: &str) -> Result<String> {
+    match loader {
+        "forge" => return forge_latest(mc).await,
+        "neoforge" => return neoforge_latest(mc).await,
+        _ => {}
+    }
     let url = format!("{}/versions/loader/{mc}", meta_base(loader)?);
     let list: Vec<Value> = fetch_json(&url).await?;
     let pick = list
@@ -60,6 +80,10 @@ pub async fn load_profile(root: &Path, loader: &str, mc: &str, version: &str) ->
             return Ok(p);
         }
     }
+    if uses_installer(loader) {
+        // Se guarda al instalar (ver `ensure_installed`).
+        bail!("{} no está instalado para Minecraft {mc}", display_name(loader));
+    }
     let url = format!("{}/versions/loader/{mc}/{version}/profile/json", meta_base(loader)?);
     let bytes = http().get(&url).send().await?.error_for_status()?.bytes().await?;
     let profile: LoaderProfile = serde_json::from_slice(&bytes)
@@ -69,4 +93,206 @@ pub async fn load_profile(root: &Path, loader: &str, mc: &str, version: &str) ->
     }
     tokio::fs::write(&cache, &bytes).await?;
     Ok(profile)
+}
+
+// ---------- Forge y NeoForge ----------
+
+/// Versiones numéricas comparables ("66.1.9" → [66, 1, 9]).
+fn numeric(v: &str) -> Vec<u64> {
+    v.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).filter_map(|p| p.parse().ok()).collect()
+}
+
+/// Forge: la recomendada de la versión de Minecraft, o la más nueva.
+async fn forge_latest(mc: &str) -> Result<String> {
+    let promos: Value = fetch_json("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json").await?;
+    let p = &promos["promos"];
+    p[format!("{mc}-recommended")]
+        .as_str()
+        .or_else(|| p[format!("{mc}-latest")].as_str())
+        .map(String::from)
+        .ok_or_else(|| anyhow!("Forge todavía no soporta Minecraft {mc}"))
+}
+
+/// Prefijo de las versiones de NeoForge para una versión de Minecraft:
+/// 1.21.1 → "21.1.", 1.21 → "21.0.", 26.3 → "26.3.0.", 26.3.1 → "26.3.1.".
+pub fn neoforge_prefix(mc: &str) -> String {
+    match mc.strip_prefix("1.") {
+        Some(rest) => {
+            let mut parts = rest.split('.');
+            let major = parts.next().unwrap_or("0");
+            let minor = parts.next().unwrap_or("0");
+            format!("{major}.{minor}.")
+        }
+        None if mc.matches('.').count() == 1 => format!("{mc}.0."),
+        None => format!("{mc}."),
+    }
+}
+
+/// NeoForge: la versión estable más nueva para esa versión de Minecraft (o la beta si no hay).
+async fn neoforge_latest(mc: &str) -> Result<String> {
+    let xml = http()
+        .get(format!("{NEOFORGE_MAVEN}/maven-metadata.xml"))
+        .send()
+        .await?
+        .error_for_status()?
+        .text()
+        .await?;
+    let prefix = neoforge_prefix(mc);
+    let mut versions: Vec<&str> = xml
+        .split("<version>")
+        .skip(1)
+        .filter_map(|p| p.split("</version>").next())
+        .filter(|v| v.starts_with(&prefix))
+        .collect();
+    versions.sort_by_key(|v| (!v.contains("beta") && !v.contains("alpha"), numeric(v)));
+    versions
+        .last()
+        .map(|v| v.to_string())
+        .ok_or_else(|| anyhow!("NeoForge todavía no soporta Minecraft {mc}"))
+}
+
+fn installer_url(loader: &str, mc: &str, version: &str) -> Result<String> {
+    Ok(match loader {
+        "forge" => format!("{FORGE_MAVEN}/{mc}-{version}/forge-{mc}-{version}-installer.jar"),
+        "neoforge" => format!("{NEOFORGE_MAVEN}/{version}/neoforge-{version}-installer.jar"),
+        other => bail!("Cargador sin instalador: {other}"),
+    })
+}
+
+/// Qué dejó el instalador: si falta algo, se vuelve a instalar.
+#[derive(Serialize, Deserialize)]
+struct Installed {
+    files: Vec<PathBuf>,
+}
+
+fn read_entry(zip: &mut zip::ZipArchive<std::fs::File>, name: &str) -> Result<Vec<u8>> {
+    let mut f = zip.by_name(name).with_context(|| format!("El instalador no tiene {name}"))?;
+    let mut out = Vec::new();
+    f.read_to_end(&mut out)?;
+    Ok(out)
+}
+
+/// "[grupo:artefacto:versión:clasificador]" → ruta dentro de libraries.
+fn data_artifact(v: &Value) -> Option<String> {
+    let s = v["client"].as_str()?;
+    maven_path(s.strip_prefix('[')?.strip_suffix(']')?)
+}
+
+/// Instala Forge/NeoForge si hace falta (descarga el instalador oficial y lo ejecuta).
+pub async fn ensure_installed(
+    app: &tauri::AppHandle,
+    instance: &str,
+    root: &Path,
+    loader: &str,
+    mc: &str,
+    version: &str,
+    java: &Path,
+) -> Result<()> {
+    let name = display_name(loader);
+    let marker = root.join("versions").join(format!("{loader}-{mc}-{version}.installed"));
+    let profile_path = root.join("versions").join(format!("{loader}-{mc}-{version}.json"));
+    if let Ok(bytes) = tokio::fs::read(&marker).await {
+        if let Ok(done) = serde_json::from_slice::<Installed>(&bytes) {
+            if profile_path.exists() && done.files.iter().all(|f| f.exists()) {
+                return Ok(());
+            }
+        }
+    }
+
+    crate::download::emit_progress(app, instance, &format!("Descargando {name}"), 0, 0);
+    let dir = root.join("cache").join("installers");
+    tokio::fs::create_dir_all(&dir).await?;
+    let jar = dir.join(format!("{loader}-{mc}-{version}-installer.jar"));
+    if !jar.exists() {
+        let url = installer_url(loader, mc, version)?;
+        let res = http().get(&url).send().await?;
+        if res.status() == reqwest::StatusCode::NOT_FOUND {
+            bail!("{name} {version} no existe para Minecraft {mc}");
+        }
+        let bytes = res.error_for_status()?.bytes().await?;
+        // El .sha1 de Maven, si está.
+        if let Ok(r) = http().get(format!("{url}.sha1")).send().await {
+            if r.status().is_success() {
+                let expected = r.text().await.unwrap_or_default();
+                let expected = expected.split_whitespace().next().unwrap_or("");
+                if !expected.is_empty() && crate::download::sha1_hex(&bytes) != expected.to_ascii_lowercase() {
+                    bail!("El instalador de {name} llegó dañado");
+                }
+            }
+        }
+        let tmp = jar.with_extension("part");
+        tokio::fs::write(&tmp, &bytes).await?;
+        tokio::fs::rename(&tmp, &jar).await?;
+    }
+
+    // Perfil (version.json) y lo que el instalador genera (el juego parcheado).
+    let (profile_bytes, install) = {
+        let jar = jar.clone();
+        tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, Value)> {
+            let mut zip = zip::ZipArchive::new(std::fs::File::open(&jar)?).context("Instalador dañado")?;
+            let install: Value = serde_json::from_slice(&read_entry(&mut zip, "install_profile.json")?)?;
+            let json = install["json"].as_str().unwrap_or("/version.json").trim_start_matches('/').to_string();
+            let profile = read_entry(&mut zip, &json)
+                .map_err(|_| anyhow!("Esta versión de Forge es demasiado antigua para TiquiLauncher (usa Minecraft 1.13 o más nuevo)"))?;
+            Ok((profile, install))
+        })
+        .await??
+    };
+    let profile: LoaderProfile = serde_json::from_slice(&profile_bytes).with_context(|| format!("Perfil de {name} inválido"))?;
+    let libs = root.join("libraries");
+    let mut files: Vec<PathBuf> = profile
+        .libraries
+        .iter()
+        .filter(|l| l.downloads.as_ref().and_then(|d| d.artifact.as_ref()).is_some_and(|a| a.url.is_empty()))
+        .filter_map(|l| maven_path(&l.name))
+        .map(|p| libs.join(p))
+        .collect();
+    if let Some(p) = data_artifact(&install["data"]["PATCHED"]) {
+        files.push(libs.join(p));
+    }
+
+    // El instalador pide que exista launcher_profiles.json (como en .minecraft).
+    let profiles = root.join("launcher_profiles.json");
+    if !profiles.exists() {
+        tokio::fs::write(&profiles, br#"{"profiles":{}}"#).await?;
+    }
+
+    crate::download::emit_progress(app, instance, &format!("Instalando {name} (puede tardar un minuto)"), 0, 0);
+    let mut cmd = tokio::process::Command::new(java);
+    cmd.arg("-jar").arg(&jar).arg("--installClient").arg(root).current_dir(&dir);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let out = cmd.output().await.with_context(|| format!("No se pudo ejecutar el instalador de {name}"))?;
+    if !out.status.success() {
+        let text = String::from_utf8_lossy(&out.stdout);
+        let tail: Vec<&str> = text.lines().rev().take(6).collect();
+        let tail: Vec<&str> = tail.into_iter().rev().collect();
+        bail!("El instalador de {name} falló:\n{}", tail.join("\n"));
+    }
+    if let Some(missing) = files.iter().find(|f| !f.exists()) {
+        bail!("El instalador de {name} no generó {}", missing.display());
+    }
+
+    tokio::fs::write(&profile_path, &profile_bytes).await?;
+    tokio::fs::write(&marker, serde_json::to_vec(&Installed { files })?).await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prefijos_neoforge() {
+        assert_eq!(neoforge_prefix("1.21.1"), "21.1.");
+        assert_eq!(neoforge_prefix("1.21"), "21.0.");
+        assert_eq!(neoforge_prefix("1.20.4"), "20.4.");
+        assert_eq!(neoforge_prefix("26.3"), "26.3.0.");
+        assert_eq!(neoforge_prefix("26.3.1"), "26.3.1.");
+    }
+
+    #[test]
+    fn orden_numerico() {
+        assert!(numeric("26.3.0.119") > numeric("26.3.0.20"));
+    }
 }

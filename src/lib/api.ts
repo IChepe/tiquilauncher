@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { ThemeId } from "./themes";
 
-export type Loader = "vanilla" | "fabric" | "quilt";
+export type Loader = "vanilla" | "fabric" | "quilt" | "forge" | "neoforge";
 
 export type Instance = {
   id: string;
@@ -25,7 +25,11 @@ export type Settings = {
   animations: boolean;
   /** Instalar el mod TiquiCapes para ver las capas de TiquiLauncher en el juego. */
   capes: boolean;
+  /** Estilo del botón Jugar. */
+  playStyle: PlayStyle;
 };
+
+export type PlayStyle = "tiqui" | "minecraft";
 
 export type VersionEntry = {
   id: string;
@@ -152,5 +156,6 @@ export function formatCount(n: number) {
 }
 
 export function loaderName(l: string) {
-  return l === "fabric" ? "Fabric" : l === "quilt" ? "Quilt" : "Vanilla";
+  const names: Record<string, string> = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" };
+  return names[l] ?? "Vanilla";
 }

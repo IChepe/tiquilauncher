@@ -35,7 +35,7 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 | | |
 |---|---|
 | 🎮 **Jugar** | Descarga y verifica (SHA1) el juego, librerías, recursos y el Java correcto de los servidores oficiales de Mojang. |
-| 🧩 **Motores de mods** | **Fabric** y **Quilt** listos. **Forge y NeoForge: próximamente.** |
+| 🧩 **Motores de mods** | **Fabric**, **Quilt**, **NeoForge** y **Forge**. |
 | 🔎 **Modrinth y CurseForge** | Busca e instala mods (con sus dependencias), modpacks (`.mrpack`), resource packs, shaders y data packs. Solo muestra lo compatible con tu instancia. |
 | 📦 **Instancias** | Cada instancia tiene sus propios mundos, mods y ajustes. Activa, desactiva o borra mods. |
 | 👕 **Skins y capas** | Vista 3D de tu skin, sube skins nuevas (clásica o delgada), cambia de capa y guarda tus skins en una biblioteca. |
@@ -46,12 +46,11 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 
 - [x] Lanzar Minecraft vanilla
 - [x] Inicio de sesión con Microsoft y verificación de compra
-- [x] Fabric y Quilt
+- [x] Fabric, Quilt, NeoForge y Forge
 - [x] Modrinth: mods, modpacks, resource packs, shaders y data packs
 - [x] Skins y capas
-- [ ] Forge y NeoForge
 - [x] CurseForge (la API key se protege con un servidor intermediario: [docs/CURSEFORGE.md](docs/CURSEFORGE.md))
-- [ ] Actualizaciones automáticas del launcher
+- [x] Actualizaciones automáticas del launcher
 
 ### 🛠️ Compilar
 
@@ -86,7 +85,7 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 | | |
 |---|---|
 | 🎮 **Play** | Downloads and verifies (SHA1) the game, libraries, assets and the right Java runtime from Mojang's official servers. |
-| 🧩 **Mod loaders** | **Fabric** and **Quilt** supported. **Forge and NeoForge: coming soon.** |
+| 🧩 **Mod loaders** | **Fabric**, **Quilt**, **NeoForge** and **Forge**. |
 | 🔎 **Modrinth & CurseForge** | Search and install mods (with their dependencies), modpacks (`.mrpack`), resource packs, shaders and data packs. Only shows what is compatible with your instance. |
 | 📦 **Instances** | Each instance has its own worlds, mods and settings. Enable, disable or delete mods. |
 | 👕 **Skins & capes** | 3D skin preview, upload new skins (classic or slim), switch capes and keep a skin library. |
@@ -97,12 +96,11 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 
 - [x] Launch vanilla Minecraft
 - [x] Microsoft sign-in and ownership check
-- [x] Fabric and Quilt
+- [x] Fabric, Quilt, NeoForge and Forge
 - [x] Modrinth: mods, modpacks, resource packs, shaders and data packs
 - [x] Skins and capes
-- [ ] Forge and NeoForge
 - [x] CurseForge (the API key is kept on a proxy server: [docs/CURSEFORGE.md](docs/CURSEFORGE.md))
-- [ ] Launcher auto-updates
+- [x] Launcher auto-updates
 
 ### 🛠️ Build
 
@@ -125,7 +123,7 @@ src/                       Interfaz / UI (Svelte 5)
 src-tauri/src/
   auth.rs                  Microsoft → Xbox → Minecraft (premium)
   launch.rs                Prepara y lanza el juego / prepares and launches the game
-  loader.rs                Fabric y Quilt
+  loader.rs                Fabric, Quilt, NeoForge y Forge
   modrinth.rs              Mods, modpacks, resource packs, shaders, data packs
   skins.rs                 Skins y capas / skins and capes
   java.rs                  Java automático / automatic Java runtime

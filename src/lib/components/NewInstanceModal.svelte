@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import { api, type Loader, type VersionEntry } from "$lib/api";
   import { app } from "$lib/state.svelte";
   import Modal from "./Modal.svelte";
@@ -17,7 +18,11 @@
     { id: "vanilla", label: "Vanilla", desc: "El juego tal cual" },
     { id: "fabric", label: "Fabric", desc: "Mods ligeros y rápidos" },
     { id: "quilt", label: "Quilt", desc: "Compatible con Fabric" },
+    { id: "neoforge", label: "NeoForge", desc: "Mods grandes, versiones nuevas" },
+    { id: "forge", label: "Forge", desc: "El clásico de los mods" },
   ];
+  // Forge pide que quien automatice su instalación invite a apoyarlos.
+  const FORGE_SUPPORT = "https://www.patreon.com/LexManos/";
 
   async function load() {
     loading = true;
@@ -76,6 +81,16 @@
       </div>
     </div>
 
+    {#if loader === "forge" || loader === "neoforge"}
+      <p class="note">
+        La primera vez que abras la instancia se instala {loader === "forge" ? "Forge" : "NeoForge"} con su instalador oficial (tarda un minuto).
+        {#if loader === "forge"}
+          Forge se mantiene con donaciones:
+          <button type="button" class="linkish" onclick={() => openUrl(FORGE_SUPPORT)}>apóyalos en Patreon</button>.
+        {/if}
+      </p>
+    {/if}
+
     <label class="field">
       <span>Versión de Minecraft</span>
       <select bind:value={version} disabled={loading}>
@@ -133,6 +148,17 @@
     background: var(--surface-2);
     border: 1.5px solid transparent;
     transition: border-color 0.15s;
+  }
+  .note {
+    margin: -6px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .linkish {
+    padding: 0;
+    font: inherit;
+    color: var(--accent);
+    text-decoration: underline;
   }
   .loader small {
     font-size: 11px;

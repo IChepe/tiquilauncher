@@ -114,7 +114,7 @@ public final class CapeService {
 	private static HttpRequest get(String path) {
 		return HttpRequest.newBuilder(URI.create(API + path))
 			.timeout(Duration.ofSeconds(10))
-			.header("User-Agent", "TiquiCapes/1.1")
+			.header("User-Agent", "TiquiCapes/1.2")
 			.GET()
 			.build();
 	}
