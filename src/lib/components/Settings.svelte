@@ -54,6 +54,13 @@
       </div>
       <button class="switch" class:on={app.settings.animations} role="switch" aria-checked={app.settings.animations} aria-label="Animaciones del banner" onclick={() => app.setAnimations(!app.settings.animations)}></button>
     </div>
+    <div class="anim">
+      <div class="who">
+        <strong>Capas de TiquiLauncher en el juego</strong>
+        <small>Instala el mod TiquiCapes en tus instancias Fabric y Quilt para ver las capas de los jugadores que usan TiquiLauncher.</small>
+      </div>
+      <button class="switch" class:on={app.settings.capes} role="switch" aria-checked={app.settings.capes} aria-label="Capas de TiquiLauncher" onclick={() => app.setCapes(!app.settings.capes)}></button>
+    </div>
   </div>
 
   <div class="card group">

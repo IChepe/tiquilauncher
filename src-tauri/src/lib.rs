@@ -1,4 +1,5 @@
 mod auth;
+mod capes;
 mod curseforge;
 mod download;
 mod instances;
@@ -256,6 +257,29 @@ async fn skin_use_library(
     skins::upload(&auth_state, &root, bytes, &variant).await.map_err(err)
 }
 
+// ---------- Capas de TiquiLauncher ----------
+
+#[tauri::command]
+async fn capes_catalog() -> CmdResult<Vec<capes::Cape>> {
+    capes::catalog().await.map_err(err)
+}
+
+#[tauri::command]
+async fn capes_current(app: AppHandle) -> CmdResult<Option<String>> {
+    let Some(acc) = auth::saved_account(&root(&app)?) else { return Ok(None) };
+    capes::current(&acc.uuid).await.map_err(err)
+}
+
+#[tauri::command]
+async fn capes_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, cape: Option<String>) -> CmdResult<Option<String>> {
+    capes::set(&auth_state, &root(&app)?, cape).await.map_err(err)
+}
+
+#[tauri::command]
+fn capes_versions() -> Vec<String> {
+    capes::supported_versions()
+}
+
 // En Windows, crear una ventana desde un comando síncrono la deja en blanco: tiene que ser async.
 #[tauri::command]
 async fn namemc_open(app: AppHandle) -> CmdResult<()> {
@@ -432,6 +456,10 @@ pub fn run() {
             skin_use_library,
             skin_reset,
             namemc_open,
+            capes_catalog,
+            capes_current,
+            capes_set,
+            capes_versions,
             namemc_preview,
             namemc_apply,
             cape_set,

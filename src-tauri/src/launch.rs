@@ -207,6 +207,8 @@ pub async fn prepare(
     let natives_dir = ver_dir.join("natives");
     let game_dir = instances::instance_dir(root, id)?;
     tokio::fs::create_dir_all(&game_dir).await?;
+    // Capas de TiquiLauncher: pone o quita el mod TiquiCapes según el ajuste y la versión.
+    crate::capes::sync_mod(&game_dir, inst, settings.capes)?;
 
     // 1. Juego + librerías
     let client_jar = ver_dir.join(format!("{}.jar", v.id));

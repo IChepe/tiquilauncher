@@ -23,6 +23,8 @@ export type Settings = {
   showSnapshots: boolean;
   theme: ThemeId;
   animations: boolean;
+  /** Instalar el mod TiquiCapes para ver las capas de TiquiLauncher en el juego. */
+  capes: boolean;
 };
 
 export type VersionEntry = {
@@ -42,6 +44,7 @@ export type SkinProfile = {
   skin: { variant: "classic" | "slim"; dataUrl: string } | null;
   capes: { id: string; alias: string; active: boolean; dataUrl: string }[];
 };
+export type TiquiCape = { id: string; name: string; dataUrl: string };
 export type LibrarySkin = { id: string; name: string; variant: "classic" | "slim"; added: number; dataUrl: string };
 
 export type ContentKind = "mod" | "modpack" | "resourcepack" | "shader" | "datapack";
@@ -94,6 +97,10 @@ export const api = {
   skinUpload: (path: string, variant: string, saveAs: string | null) =>
     invoke<SkinProfile>("skin_upload", { path, variant, saveAs }),
   skinUseLibrary: (id: string) => invoke<SkinProfile>("skin_use_library", { id }),
+  capesCatalog: () => invoke<TiquiCape[]>("capes_catalog"),
+  capesCurrent: () => invoke<string | null>("capes_current"),
+  capesSet: (cape: string | null) => invoke<string | null>("capes_set", { cape }),
+  capesVersions: () => invoke<string[]>("capes_versions"),
   namemcOpen: () => invoke<void>("namemc_open"),
   namemcPreview: (link: string) =>
     invoke<{ reference: string; dataUrl: string; variant: "classic" | "slim" | null; label: string }>("namemc_preview", { link }),

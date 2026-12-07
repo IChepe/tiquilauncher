@@ -24,7 +24,7 @@ class AppState {
   /** Skin elegida en la ventana de NameMC ("skin:<hash>" / "player:<nombre>"), pendiente de abrir en "Tu skin". */
   namemcPick = $state<string | null>(null);
   instances = $state<Instance[]>([]);
-  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true });
+  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true, capes: true });
   info = $state({ version: "", curseforge: false });
   /** Cuenta premium. Sin ella se puede explorar el launcher, pero no jugar. */
   account = $state<Account | null>(null);
@@ -112,6 +112,16 @@ class AppState {
     setTimeout(() => {
       if (this.toast === current) this.toast = null;
     }, kind === "error" ? 7000 : 3000);
+  }
+
+  async setCapes(on: boolean) {
+    const next = { ...this.settings, capes: on };
+    this.settings = next;
+    try {
+      await api.saveSettings(next);
+    } catch (e) {
+      this.notify("error", String(e));
+    }
   }
 
   async setAnimations(on: boolean) {

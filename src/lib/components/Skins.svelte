@@ -3,7 +3,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { app } from "$lib/state.svelte";
-  import { api, type LibrarySkin, type SkinProfile } from "$lib/api";
+  import { api, type LibrarySkin, type SkinProfile, type TiquiCape } from "$lib/api";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import SkinThumb from "./SkinThumb.svelte";
@@ -24,6 +24,35 @@
 
   const activeCape = $derived(profile?.capes.find((c) => c.active) ?? null);
 
+  // Capas de TiquiLauncher (servidor propio; en el juego las dibuja el mod TiquiCapes)
+  let tiquiCapes = $state<TiquiCape[]>([]);
+  let myCape = $state<string | null>(null);
+  let capeVersions = $state<string[]>([]);
+  let capeError = $state<string | null>(null);
+  let capeSaving = $state(false);
+  const myCapeData = $derived(tiquiCapes.find((c) => c.id === myCape)?.dataUrl ?? null);
+
+  async function loadCapes() {
+    capeError = null;
+    try {
+      [tiquiCapes, myCape, capeVersions] = await Promise.all([api.capesCatalog(), api.capesCurrent(), api.capesVersions()]);
+    } catch (e) {
+      capeError = String(e);
+    }
+  }
+
+  async function chooseCape(id: string | null) {
+    capeSaving = true;
+    try {
+      myCape = await api.capesSet(id);
+      app.notify("ok", id ? "¡Capa puesta! Los jugadores con TiquiLauncher la verán." : "Capa de TiquiLauncher quitada.");
+    } catch (e) {
+      app.notify("error", String(e));
+    } finally {
+      capeSaving = false;
+    }
+  }
+
   async function load() {
     loading = true;
     error = null;
@@ -37,7 +66,10 @@
   }
 
   onMount(() => {
-    if (app.account) load();
+    if (app.account) {
+      load();
+      loadCapes();
+    }
     else loading = false;
   });
 
@@ -159,7 +191,7 @@
   <section class="skins">
     <div class="stage card">
       <div class="glow" aria-hidden="true"></div>
-      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={activeCape?.dataUrl ?? null} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
+      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={myCapeData ?? activeCape?.dataUrl ?? null} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
       <div class="nameplate">
         <strong>{profile.name}</strong>
         <small>Modelo {profile.skin?.variant === "slim" ? "delgado (Alex)" : "clásico (Steve)"}</small>
@@ -196,7 +228,7 @@
       </div>
 
       <div class="card block">
-        <h2>Capas</h2>
+        <h2>Capas oficiales</h2>
         {#if !profile.capes.length}
           <p class="muted">Tu cuenta no tiene capas. Se consiguen en eventos de Minecraft (como el Minecraft Live).</p>
         {:else}
@@ -209,6 +241,35 @@
               <button class="cape" class:on={c.active} disabled={working} onclick={() => run(() => api.capeSet(c.id), `Capa "${c.alias}" puesta.`)}>
                 <div class="cape-img" style:background-image="url({c.dataUrl})"></div>
                 <span>{c.alias}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      <div class="card block">
+        <h2>Capas de TiquiLauncher</h2>
+        <p class="muted">
+          Gratis para todos. Las ven los jugadores que usan TiquiLauncher en instancias Fabric o Quilt
+          {#if capeVersions.length}({capeVersions.join(", ")}){/if}. Si eliges una, se muestra en lugar de tu capa oficial.
+        </p>
+        {#if capeError}
+          <div class="row">
+            <span class="muted">No se pudieron cargar las capas.</span>
+            <button class="btn" onclick={loadCapes}><Icon name="refresh" size={16} /> Reintentar</button>
+          </div>
+        {:else if !tiquiCapes.length}
+          <div class="row"><span class="spinner"></span></div>
+        {:else}
+          <div class="capes">
+            <button class="cape" class:on={!myCape} disabled={capeSaving} onclick={() => myCape && chooseCape(null)}>
+              <div class="cape-img none"><Icon name="x" size={18} /></div>
+              <span>Ninguna</span>
+            </button>
+            {#each tiquiCapes as c (c.id)}
+              <button class="cape" class:on={myCape === c.id} disabled={capeSaving} onclick={() => myCape !== c.id && chooseCape(c.id)}>
+                <div class="cape-img" style:background-image="url({c.dataUrl})"></div>
+                <span>{c.name}</span>
               </button>
             {/each}
           </div>

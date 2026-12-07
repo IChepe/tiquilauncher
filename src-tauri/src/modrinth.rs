@@ -290,6 +290,10 @@ pub fn list_content(root: &Path, inst_id: &str, kind: &str) -> Result<Vec<Conten
     };
     for e in entries.flatten() {
         let file = e.file_name().to_string_lossy().into_owned();
+        // El mod de capas lo maneja el launcher: no se muestra en la lista.
+        if folder == "mods" && crate::capes::is_mod_file(&file) {
+            continue;
+        }
         let enabled = !file.ends_with(".disabled");
         let base = file.trim_end_matches(".disabled").to_string();
         let meta = idx.get(&format!("{folder}/{base}"));

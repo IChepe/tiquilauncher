@@ -1,0 +1,17 @@
+name = "tiquilauncher-capes"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+# ImÃ¡genes de las capas (las genera scripts/generar-capas.mjs).
+[assets]
+directory = "./public"
+
+# Base de datos con la capa elegida por cada jugador (ver schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "tiquilauncher-capes"
+database_id = "a5699e85-8d04-47be-a23f-d9f54eb7fd79"
+
+# El secreto para los desafÃ­os NO va aquÃ­:
+#   npx wrangler secret put CAPES_SECRET

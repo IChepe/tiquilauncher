@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "cr.tiquilauncher.capes.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"PlayerInfoMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
