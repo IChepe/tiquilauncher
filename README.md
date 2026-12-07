@@ -10,7 +10,7 @@
 <p align="center"><img src="static/banners/bosque.webp" alt="Banner Monteverde"></p>
 
 <p align="center">
-⬇️ <a href="https://github.com/IChepe/tiquilauncher/releases/latest"><b>Descargar para Windows / Download for Windows</b></a><br>
+⬇️ <a href="https://github.com/IChepe/tiquilauncher/releases/latest"><b>Descargar para Windows y Linux / Download for Windows and Linux</b></a><br>
 🍽️ <a href="https://paypal.me/JAstorgaMora"><b>Invita a comer al creador / Buy the creator a meal</b></a>
 </p>
 
@@ -57,11 +57,25 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 
 Requisitos: [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) y, en Windows, Visual Studio Build Tools con "Desarrollo de escritorio con C++".
 
+En Linux (Debian/Ubuntu) instala antes las librerías del sistema:
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev
+```
+
 ```bash
 npm install
 npm run tauri dev     # modo desarrollo
 npm run tauri build   # instalador en src-tauri/target/release/bundle
 ```
+
+### 🐧 Linux
+
+Cada versión trae un **AppImage** (se actualiza solo), un **.deb** (Debian, Ubuntu, Mint…) y un **.rpm** (Fedora, openSUSE…). Los compila GitHub Actions ([.github/workflows/linux.yml](.github/workflows/linux.yml)).
+
+- AppImage: `chmod +x TiquiLauncher_*.AppImage` y ábrelo.
+- La sesión se guarda en el llavero del sistema (GNOME Keyring, KWallet…). Si tu escritorio no tiene uno, instala `gnome-keyring`.
+- Los datos del launcher quedan en `~/.local/share/com.tiquilauncher.app`.
 
 > En Windows, si la carpeta del proyecto tiene una ruta muy larga, el enlazador puede fallar (LNK1104). Muévela a una ruta corta (por ejemplo `C:\dev\tiquilauncher`) o define `CARGO_TARGET_DIR` con una ruta corta.
 
@@ -108,11 +122,25 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 
 Requirements: [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) and, on Windows, Visual Studio Build Tools with "Desktop development with C++".
 
+On Linux (Debian/Ubuntu), install the system libraries first:
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev
+```
+
 ```bash
 npm install
 npm run tauri dev     # development
 npm run tauri build   # installer in src-tauri/target/release/bundle
 ```
+
+### 🐧 Linux
+
+Every release ships an **AppImage** (updates itself), a **.deb** (Debian, Ubuntu, Mint…) and an **.rpm** (Fedora, openSUSE…). They're built by GitHub Actions ([.github/workflows/linux.yml](.github/workflows/linux.yml)).
+
+- AppImage: `chmod +x TiquiLauncher_*.AppImage` and open it.
+- Your session is stored in the system keyring (GNOME Keyring, KWallet…). If your desktop doesn't have one, install `gnome-keyring`.
+- Launcher data lives in `~/.local/share/com.tiquilauncher.app`.
 
 Sign-in uses an app registered in Azure. If you fork the project, register your own app and follow [docs/AZURE.md](docs/AZURE.md).
 

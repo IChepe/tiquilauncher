@@ -22,7 +22,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "http2", "multipart"] }
-keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+# Linux: Secret Service (GNOME Keyring, KWallet…) por D-Bus, con cifrado en Rust puro.
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 base64 = "0.22"
 tokio = { version = "1", features = ["fs", "process", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
 futures = "0.3"
