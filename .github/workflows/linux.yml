@@ -1,0 +1,94 @@
+# Compila TiquiLauncher para Linux (AppImage, .deb y .rpm) en Ubuntu.
+#
+# - Al publicar una versión en GitHub (scripts/publicar.ps1 la crea con el instalador de Windows),
+#   este flujo compila Linux, sube los paquetes a esa misma versión y agrega "linux-x86_64"
+#   al latest.json para que el AppImage se actualice solo.
+# - "Run workflow" (manual) o un push a la rama linux solo compila y guarda los paquetes
+#   como artefactos, para probarlos sin publicar nada.
+#
+# Secretos del repositorio (Settings → Secrets and variables → Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           contenido de ~/.tauri/tiquilauncher.key (firma del actualizador)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  su contraseña (vacía si no tiene)
+#   TIQUI_CF_API_KEY                    opcional: API key de CurseForge
+
+name: Linux
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  push:
+    branches: [linux]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - name: Dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            patchelf libdbus-1-dev libssl-dev rpm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Instalar dependencias de Node
+        run: npm ci
+
+      - name: Compilar
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TIQUI_CF_API_KEY: ${{ secrets.TIQUI_CF_API_KEY }}
+        run: |
+          # Sin la clave de firma (por ejemplo en un fork) se compila igual, sin archivos del actualizador.
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          else
+            npm run tauri build
+          fi
+
+      - name: Juntar paquetes
+        run: |
+          mkdir -p dist
+          B=src-tauri/target/release/bundle
+          cp $B/appimage/*.AppImage* $B/deb/*.deb $B/rpm/*.rpm dist/
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiquilauncher-linux
+          path: dist/*
+
+      - name: Subir a la versión y actualizar latest.json
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG" dist/*.AppImage dist/*.AppImage.sig dist/*.deb dist/*.rpm --clobber
+          APPIMAGE=$(basename dist/*.AppImage)
+          SIG=$(cat dist/*.AppImage.sig)
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APPIMAGE}"
+          # latest.json lo sube publicar.ps1 con Windows; se le agrega Linux sin tocar lo demás.
+          gh release download "$TAG" -p latest.json -O latest.json
+          jq --arg sig "$SIG" --arg url "$URL" \
+            '.platforms["linux-x86_64"] = {signature: $sig, url: $url}' latest.json > latest.new.json
+          mv latest.new.json latest.json
+          gh release upload "$TAG" latest.json --clobber
