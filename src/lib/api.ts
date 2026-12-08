@@ -64,6 +64,34 @@ export type TiquiCape = {
   /** Textura completa (primer fotograma). */
   dataUrl: string;
 };
+/** Alas de TiquiLauncher (van aparte de la capa). */
+export type TiquiWing = {
+  id: string;
+  name: string;
+  collection: string;
+  series: string;
+  /** Capa que hace conjunto con estas alas. */
+  set: string;
+  /** Tamaño de un fotograma de UNA capa de profundidad: un ala (la derecha vista desde atrás). */
+  w: number;
+  h: number;
+  /** Capas de profundidad, una al lado de la otra en la textura (la 0 pegada a la espalda). */
+  layers: number;
+  rootX: number;
+  rootY: number;
+  /** Columna donde se dobla el ala. */
+  joint: number;
+  frames: number;
+  frameMs: number;
+  flap: "bird" | "bat" | "flutter" | "hover";
+  /** Un bit por capa que brilla en la oscuridad. */
+  glowMask: number;
+  /** 1 simple · 2 medio · 3 detallado */
+  detail: number;
+  size: number;
+  /** Fotogramas uno debajo de otro; en cada fila, las capas una al lado de la otra. */
+  dataUrl: string;
+};
 export type LibrarySkin = { id: string; name: string; variant: "classic" | "slim"; added: number; dataUrl: string };
 
 export type ContentKind = "mod" | "modpack" | "resourcepack" | "shader" | "datapack";
@@ -122,6 +150,9 @@ export const api = {
   capesFrames: (id: string) => invoke<string>("capes_frames", { id }),
   capesCurrent: () => invoke<string | null>("capes_current"),
   capesSet: (cape: string | null) => invoke<string | null>("capes_set", { cape }),
+  wingsCatalog: () => invoke<TiquiWing[]>("wings_catalog"),
+  wingsCurrent: () => invoke<string | null>("wings_current"),
+  wingsSet: (wings: string | null) => invoke<string | null>("wings_set", { wings }),
   capesVersions: () => invoke<string[]>("capes_versions"),
   namemcOpen: () => invoke<void>("namemc_open"),
   namemcPreview: (link: string) =>

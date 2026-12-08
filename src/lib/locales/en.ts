@@ -352,6 +352,15 @@ const en: Record<string, string> = {
   "El modpack se instaló, pero estos {n} mods no permiten descargarse desde launchers (lo decide su autor en CurseForge). Descárgalos desde su página y ponlos en la carpeta mods de la instancia.": "The modpack was installed, but these {n} mods can't be downloaded by launchers (their authors decide that on CurseForge). Download them from their pages and put them in the instance's mods folder.",
   "Abrir": "Open",
   "Entendido": "Got it",
+
+  // ---------- Alas de TiquiLauncher ----------
+  "Alas de TiquiLauncher": "TiquiLauncher wings",
+  "Nuevo": "New",
+  "Alas animadas a juego con cada capa: aletean cuando caminas, saltas o vuelas, y se pliegan al agacharte. Se usan junto con tu capa. Gratis para todos.": "Animated wings matching every cape: they flap when you walk, jump or fly, and fold when you sneak. Worn together with your cape. Free for everyone.",
+  "No se pudieron cargar las alas.": "Couldn't load the wings.",
+  "Ponérmelas": "Wear them",
+  "¡Alas puestas! Los jugadores con TiquiLauncher las verán.": "Wings on! Players using TiquiLauncher will see them.",
+  "Alas quitadas.": "Wings removed.",
 };
 
 export default en;

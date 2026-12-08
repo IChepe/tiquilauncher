@@ -31,7 +31,17 @@ import java.util.regex.Pattern;
  * afuera y a las alas de la élitra, y se vuelve a subir la textura.
  */
 public final class CapeService {
-	private static final String API = "https://tiquilauncher-capes.tiquilauncher.workers.dev";
+	/**
+	 * Servidor de capas y alas. El launcher en modo desarrollo puede apuntarlo a un servidor de prueba
+	 * en la propia máquina con -Dtiquicapes.api=http://127.0.0.1:PUERTO (solo se acepta localhost).
+	 */
+	static final String API = api();
+
+	private static String api() {
+		String dev = System.getProperty("tiquicapes.api", "");
+		if (dev.matches("http://(127\\.0\\.0\\.1|localhost)(:\\d{1,5})?")) return dev;
+		return "https://tiquilauncher-capes.tiquilauncher.workers.dev";
+	}
 	private static final long TTL_MS = 5 * 60_000;
 	private static final long RETRY_MS = 60_000;
 	private static final Pattern CAPE_ID = Pattern.compile("[a-z0-9_]{1,32}");
@@ -114,7 +124,7 @@ public final class CapeService {
 	private static HttpRequest get(String path) {
 		return HttpRequest.newBuilder(URI.create(API + path))
 			.timeout(Duration.ofSeconds(10))
-			.header("User-Agent", "TiquiCapes/1.2")
+			.header("User-Agent", "TiquiCapes/1.3")
 			.GET()
 			.build();
 	}
@@ -141,6 +151,7 @@ public final class CapeService {
 		HTTP.sendAsync(get("/v1/players/" + uuid), HttpResponse.BodyHandlers.ofString())
 			.thenAccept(res -> {
 				if (res.statusCode() != 200) throw new IllegalStateException("HTTP " + res.statusCode());
+				WingService.accept(id, res.body());
 				Info info = parse(res.body());
 				PLAYERS.put(id, new Entry(info, System.currentTimeMillis(), false));
 				if (info != null) loadTexture(info);

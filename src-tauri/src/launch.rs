@@ -445,6 +445,11 @@ pub async fn prepare(
         ]),
     }
     args.extend(loader_jvm);
+    // Solo en desarrollo: el mod TiquiCapes usa el mismo servidor de prueba que el launcher.
+    #[cfg(debug_assertions)]
+    if let Ok(base) = std::env::var("TIQUI_CAPES_API") {
+        args.push(format!("-Dtiquicapes.api={base}"));
+    }
     if let Some(l) = log_arg {
         args.push(l);
     }

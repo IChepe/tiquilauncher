@@ -2,6 +2,8 @@
 //
 // - Las imágenes de las capas se sirven como archivos estáticos: /v1/capes/<id>.png (64×32),
 //   <id>.hd.png (textura completa) y <id>.anim.png (fotogramas de las animadas).
+// - Las alas igual: /v1/wings/<id>.png (un ala; fotogramas uno debajo del otro) y el catálogo
+//   en /v1/wings. Capa y alas son independientes: se pueden usar las dos juntas.
 // - Cualquiera puede preguntar qué capa usa un jugador: GET /v1/players/<uuid>
 // - Para cambiar TU capa hay que demostrar que eres dueño de la cuenta, con el certificado de
 //   jugador que Mojang le da a cada cuenta (el mismo que Minecraft usa para firmar el chat):
@@ -14,6 +16,7 @@
 // Base de datos D1: binding "DB" (ver wrangler.toml y schema.sql)
 
 import { CAPES } from "./capes.js";
+import { WINGS } from "./wings.js";
 import { MOJANG_KEYS } from "./mojang-keys.js";
 
 const MAX_SKEW = 300; // segundos de diferencia de reloj aceptados
@@ -75,6 +78,60 @@ export async function signedByMojang(uuidHex, expiresMs, spki, signature, keys =
 
 /** Mensaje que firma el launcher para cambiar la capa. */
 export const message = (uuid, ts, cape) => `tiquicapes:${uuid}:${ts}:${cape ?? ""}`;
+/** Mensaje que firma el launcher para cambiar las alas. */
+export const wingsMessage = (uuid, ts, wings) => `tiquiwings:${uuid}:${ts}:${wings ?? ""}`;
+
+/** Lo que el mod necesita para dibujar unas alas. */
+const wingInfo = (w) => ({
+  id: w.id, w: w.w, h: w.h, rootX: w.rootX, rootY: w.rootY, joint: w.joint,
+  layers: w.layers, frames: w.frames, frameMs: w.frameMs, flap: w.flap, glowMask: w.glowMask, size: w.size,
+});
+
+/**
+ * Comprueba una petición firmada con el certificado de Mojang del jugador:
+ * { uuid, ts, [field], publicKey, expiresAt, keySignature, signature }   ([field] = null para quitar)
+ * Devuelve { uuid, value, now } o una Response de error.
+ */
+async function verifySigned(request, field, exists, missing, makeMessage) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "JSON inválido" }, 400);
+  }
+  const { ts, publicKey, expiresAt, keySignature, signature } = body || {};
+  const value = body?.[field] ?? null;
+  const uuid = normUuid(body?.uuid);
+  if (!uuid) return json({ error: "UUID inválido" }, 400);
+  if (value !== null && !exists(value)) return json({ error: missing }, 400);
+  const now = Math.floor(Date.now() / 1000);
+  if (!Number.isInteger(ts) || Math.abs(now - ts) > MAX_SKEW) {
+    return json({ error: "La hora de tu computadora no coincide; revisa el reloj" }, 400);
+  }
+  const expiresMs = isoToMs(expiresAt);
+  if (!Number.isFinite(expiresMs) || expiresMs < Date.now()) {
+    return json({ error: "Tu certificado de Mojang venció; inténtalo de nuevo" }, 400);
+  }
+  let ok = false;
+  try {
+    const spki = b64(publicKey);
+    if (spki.length > 1024) throw new Error("llave muy grande");
+    if (!(await signedByMojang(uuid, expiresMs, spki, b64(keySignature)))) {
+      return json({ error: "El certificado no es de Mojang" }, 401);
+    }
+    const playerKey = await crypto.subtle.importKey("spki", spki, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    ok = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      playerKey,
+      b64(signature),
+      new TextEncoder().encode(makeMessage(uuid, ts, value)),
+    );
+  } catch {
+    return json({ error: "Firma inválida" }, 400);
+  }
+  if (!ok) return json({ error: "La firma no coincide" }, 401);
+  return { uuid, value, now };
+}
 
 export default {
   async fetch(request, env) {
@@ -98,60 +155,37 @@ export default {
       return json(CAPES, 200, { "Cache-Control": "public, max-age=300" });
     }
 
-    // Capa de un jugador
+    // Catálogo de alas
+    if (request.method === "GET" && path === "/v1/wings") {
+      return json(WINGS, 200, { "Cache-Control": "public, max-age=300" });
+    }
+
+    // Capa (y alas) de un jugador
     const m = path.match(/^\/v1\/players\/([0-9a-fA-F-]{32,36})$/);
     if (request.method === "GET" && m) {
       const uuid = normUuid(m[1]);
       if (!uuid) return json({ error: "UUID inválido" }, 400);
-      const row = await env.DB.prepare("SELECT cape FROM capes WHERE uuid = ?").bind(uuid).first();
+      const [row, wrow] = await env.DB.batch([
+        env.DB.prepare("SELECT cape FROM capes WHERE uuid = ?").bind(uuid),
+        env.DB.prepare("SELECT wings FROM wings WHERE uuid = ?").bind(uuid),
+      ]).then((rs) => rs.map((r) => r.results?.[0] ?? null));
       const info = row && CAPES.find((c) => c.id === row.cape);
       // scale/frames/frameMs: cómo cargar <id>.hd.png y <id>.anim.png (mod 1.1+; el 1.0 solo lee "cape").
       const body = info
         ? { cape: info.id, scale: info.scale, frames: info.frames, frameMs: info.frameMs ?? 100 }
         : { cape: null };
+      // Alas (mod 1.3+): todo lo que el mod necesita para dibujarlas, sin pedir el catálogo.
+      const wing = wrow && WINGS.find((w) => w.id === wrow.wings);
+      body.wings = wing ? wingInfo(wing) : null;
       return json(body, 200, { "Cache-Control": "public, max-age=60" });
     }
 
     // Cambiar mi capa:
     // { uuid, ts, cape, publicKey, expiresAt, keySignature, signature }   (cape = null para quitarla)
     if (request.method === "PUT" && path === "/v1/me/cape") {
-      let body;
-      try {
-        body = await request.json();
-      } catch {
-        return json({ error: "JSON inválido" }, 400);
-      }
-      const { ts, cape, publicKey, expiresAt, keySignature, signature } = body || {};
-      const uuid = normUuid(body?.uuid);
-      if (!uuid) return json({ error: "UUID inválido" }, 400);
-      if (cape !== null && !CAPES.some((c) => c.id === cape)) return json({ error: "Esa capa no existe" }, 400);
-      const now = Math.floor(Date.now() / 1000);
-      if (!Number.isInteger(ts) || Math.abs(now - ts) > MAX_SKEW) {
-        return json({ error: "La hora de tu computadora no coincide; revisa el reloj" }, 400);
-      }
-      const expiresMs = isoToMs(expiresAt);
-      if (!Number.isFinite(expiresMs) || expiresMs < Date.now()) {
-        return json({ error: "Tu certificado de Mojang venció; inténtalo de nuevo" }, 400);
-      }
-
-      let ok = false;
-      try {
-        const spki = b64(publicKey);
-        if (spki.length > 1024) throw new Error("llave muy grande");
-        if (!(await signedByMojang(uuid, expiresMs, spki, b64(keySignature)))) {
-          return json({ error: "El certificado no es de Mojang" }, 401);
-        }
-        const playerKey = await crypto.subtle.importKey("spki", spki, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-        ok = await crypto.subtle.verify(
-          "RSASSA-PKCS1-v1_5",
-          playerKey,
-          b64(signature),
-          new TextEncoder().encode(message(uuid, ts, cape)),
-        );
-      } catch {
-        return json({ error: "Firma inválida" }, 400);
-      }
-      if (!ok) return json({ error: "La firma no coincide" }, 401);
+      const v = await verifySigned(request, "cape", (id) => CAPES.some((c) => c.id === id), "Esa capa no existe", message);
+      if (v instanceof Response) return v;
+      const { uuid, value: cape, now } = v;
 
       if (cape === null) {
         await env.DB.prepare("DELETE FROM capes WHERE uuid = ?").bind(uuid).run();
@@ -163,6 +197,23 @@ export default {
           .run();
       }
       return json({ uuid, cape });
+    }
+
+    // Cambiar mis alas: igual que la capa, con { wings } en vez de { cape }
+    if (request.method === "PUT" && path === "/v1/me/wings") {
+      const v = await verifySigned(request, "wings", (id) => WINGS.some((w) => w.id === id), "Esas alas no existen", wingsMessage);
+      if (v instanceof Response) return v;
+      const { uuid, value: wings, now } = v;
+      if (wings === null) {
+        await env.DB.prepare("DELETE FROM wings WHERE uuid = ?").bind(uuid).run();
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO wings (uuid, wings, updated) VALUES (?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET wings = excluded.wings, updated = excluded.updated",
+        )
+          .bind(uuid, wings, now)
+          .run();
+      }
+      return json({ uuid, wings });
     }
 
     return json({ error: "No encontrado" }, 404);

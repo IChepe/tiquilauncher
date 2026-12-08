@@ -20,6 +20,14 @@ use crate::download::http;
 use crate::instances::Instance;
 
 const API: &str = "https://tiquilauncher-capes.tiquilauncher.workers.dev";
+/// URL del servidor. En desarrollo se puede usar uno local: TIQUI_CAPES_API=http://127.0.0.1:8787
+fn url(path: &str) -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(base) = std::env::var("TIQUI_CAPES_API") {
+        return format!("{base}{path}");
+    }
+    format!("{API}{path}")
+}
 const MOD_FILE: &str = "tiquicapes.jar";
 
 /// Jars del mod incluidos en el launcher, por versión de Minecraft.
@@ -60,7 +68,7 @@ fn cache() -> &'static Mutex<Option<Vec<Cape>>> {
 }
 
 async fn image(path: &str) -> Result<String> {
-    let bytes = http().get(format!("{API}/v1/capes/{path}")).send().await?.error_for_status()?.bytes().await?;
+    let bytes = http().get(url(&format!("/v1/capes/{path}"))).send().await?.error_for_status()?.bytes().await?;
     Ok(crate::skins::data_url(&bytes))
 }
 
@@ -75,7 +83,7 @@ pub async fn catalog() -> Result<Vec<Cape>> {
         return Ok(c.clone());
     }
     let list: Vec<Cape> = http()
-        .get(format!("{API}/v1/capes"))
+        .get(url("/v1/capes"))
         .send()
         .await?
         .error_for_status()
@@ -114,7 +122,7 @@ pub async fn frames(id: &str) -> Result<String> {
 /// Capa de TiquiLauncher que tiene puesta la cuenta (o None).
 pub async fn current(uuid: &str) -> Result<Option<String>> {
     let uuid = uuid.replace('-', "");
-    let v: Value = http().get(format!("{API}/v1/players/{uuid}")).send().await?.error_for_status()?.json().await?;
+    let v: Value = http().get(url(&format!("/v1/players/{uuid}"))).send().await?.error_for_status()?.json().await?;
     Ok(v["cape"].as_str().filter(|c| valid_id(c)).map(str::to_string))
 }
 
@@ -146,14 +154,27 @@ fn message(uuid: &str, ts: i64, cape: Option<&str>) -> String {
 /// Mojang firma la llave pública para este UUID, y con la llave privada se firma la petición.
 /// El token de Microsoft solo viaja a Mojang, nunca al servidor de capas.
 pub async fn set(state: &auth::AuthState, root: &Path, cape: Option<String>) -> Result<Option<String>> {
-    use base64::Engine;
-    use rsa::signature::{SignatureEncoding, Signer};
-
     if let Some(c) = &cape {
         if !valid_id(c) {
             bail!(crate::i18n::t("Capa inválida", "Invalid cape"));
         }
     }
+    let v = signed_put(state, root, "cape", cape.as_deref(), message).await?;
+    Ok(v["cape"].as_str().map(str::to_string))
+}
+
+/// Pide el certificado de jugador a Mojang, firma `make_message(uuid, ts, value)` y lo manda a
+/// `PUT /v1/me/<field>` con `{ <field>: value }`. Devuelve la respuesta del servidor.
+async fn signed_put(
+    state: &auth::AuthState,
+    root: &Path,
+    field: &str,
+    value: Option<&str>,
+    make_message: fn(&str, i64, Option<&str>) -> String,
+) -> Result<Value> {
+    use base64::Engine;
+    use rsa::signature::{SignatureEncoding, Signer};
+
     let s = auth::session(state, root).await?;
     let uuid = s.account.uuid.replace('-', "").to_ascii_lowercase();
 
@@ -176,29 +197,129 @@ pub async fn set(state: &auth::AuthState, root: &Path, cape: Option<String>) -> 
     // 2. Firma de la petición
     let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() as i64;
     let signing = rsa::pkcs1v15::SigningKey::<rsa::sha2::Sha256>::new(private_key(private_pem)?);
-    let signature = signing.sign(message(&uuid, ts, cape.as_deref()).as_bytes()).to_vec();
+    let signature = signing.sign(make_message(&uuid, ts, value).as_bytes()).to_vec();
     let b64 = base64::engine::general_purpose::STANDARD;
 
     // 3. El servidor de capas comprueba el certificado y la firma
-    let res = http()
-        .put(format!("{API}/v1/me/cape"))
-        .json(&json!({
-            "uuid": uuid,
-            "ts": ts,
-            "cape": cape,
-            "publicKey": b64.encode(pem_der(public_pem)?),
-            "expiresAt": expires_at,
-            "keySignature": key_signature,
-            "signature": b64.encode(signature),
-        }))
-        .send()
-        .await?;
+    let mut body = json!({
+        "uuid": uuid,
+        "ts": ts,
+        "publicKey": b64.encode(pem_der(public_pem)?),
+        "expiresAt": expires_at,
+        "keySignature": key_signature,
+        "signature": b64.encode(signature),
+    });
+    body[field] = json!(value);
+    let res = http().put(url(&format!("/v1/me/{field}"))).json(&body).send().await?;
     let status = res.status();
     let v: Value = res.json().await.unwrap_or(Value::Null);
     if !status.is_success() {
-        bail!("{}", v["error"].as_str().unwrap_or(crate::i18n::t("No se pudo cambiar la capa", "Couldn't change the cape")));
+        bail!("{}", v["error"].as_str().unwrap_or(crate::i18n::t("No se pudo guardar el cambio", "Couldn't save the change")));
     }
-    Ok(v["cape"].as_str().map(str::to_string))
+    Ok(v)
+}
+
+// ---------- Alas (TiquiWings) ----------
+// Van aparte de la capa: cada jugador puede tener una capa y unas alas a la vez.
+
+fn wing_default_size() -> f32 {
+    1.0
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wing {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub collection: String,
+    #[serde(default)]
+    pub series: String,
+    /// Capa que hace conjunto con estas alas.
+    #[serde(default)]
+    pub set: String,
+    /// Tamaño de un fotograma de UNA capa de profundidad (un ala, la derecha vista desde atrás).
+    pub w: u32,
+    pub h: u32,
+    /// Capas de profundidad, una al lado de la otra en la textura.
+    #[serde(default = "one")]
+    pub layers: u32,
+    /// Pixel donde el ala se une a la espalda.
+    pub root_x: u32,
+    pub root_y: u32,
+    /// Columna donde se dobla el ala.
+    pub joint: u32,
+    #[serde(default = "one")]
+    pub frames: u32,
+    #[serde(default = "hundred")]
+    pub frame_ms: u32,
+    /// bird | bat | flutter | hover
+    #[serde(default)]
+    pub flap: String,
+    /// Un bit por capa que brilla en la oscuridad.
+    #[serde(default)]
+    pub glow_mask: u32,
+    /// 1 simple · 2 medio · 3 detallado
+    #[serde(default)]
+    pub detail: u32,
+    #[serde(default = "wing_default_size")]
+    pub size: f32,
+    /// Tira de fotogramas como data URL.
+    #[serde(default)]
+    pub data_url: String,
+}
+
+/// Mensaje que se firma para cambiar las alas (debe coincidir con cloudflare/capes/src/index.js).
+fn wings_message(uuid: &str, ts: i64, wings: Option<&str>) -> String {
+    format!("tiquiwings:{uuid}:{ts}:{}", wings.unwrap_or(""))
+}
+
+/// Catálogo de alas con sus texturas como data URL.
+pub async fn wing_catalog() -> Result<Vec<Wing>> {
+    static C: OnceLock<Mutex<Option<Vec<Wing>>>> = OnceLock::new();
+    let mut guard = C.get_or_init(|| Mutex::new(None)).lock().await;
+    if let Some(c) = guard.as_ref() {
+        return Ok(c.clone());
+    }
+    let list: Vec<Wing> = http()
+        .get(url("/v1/wings"))
+        .send()
+        .await?
+        .error_for_status()
+        .context(crate::i18n::t("No se pudo cargar el catálogo de alas", "Couldn't load the wings catalog"))?
+        .json()
+        .await?;
+    use futures::stream::{self, StreamExt, TryStreamExt};
+    let out: Vec<Wing> = stream::iter(list.into_iter().filter(|w| valid_id(&w.id) && w.w <= 128 && w.h <= 128))
+        .map(|mut w| async move {
+            let bytes = http().get(url(&format!("/v1/wings/{}.png", w.id))).send().await?.error_for_status()?.bytes().await?;
+            w.data_url = crate::skins::data_url(&bytes);
+            anyhow::Ok(w)
+        })
+        .buffered(12)
+        .try_collect()
+        .await
+        .context(crate::i18n::t("No se pudieron cargar las imágenes de las alas", "Couldn't load the wing images"))?;
+    *guard = Some(out.clone());
+    Ok(out)
+}
+
+/// Alas que tiene puestas la cuenta (o None).
+pub async fn current_wings(uuid: &str) -> Result<Option<String>> {
+    let uuid = uuid.replace('-', "");
+    let v: Value = http().get(url(&format!("/v1/players/{uuid}"))).send().await?.error_for_status()?.json().await?;
+    Ok(v["wings"]["id"].as_str().filter(|c| valid_id(c)).map(str::to_string))
+}
+
+/// Cambia las alas de la cuenta con sesión iniciada (None = quitarlas).
+pub async fn set_wings(state: &auth::AuthState, root: &Path, wings: Option<String>) -> Result<Option<String>> {
+    if let Some(w) = &wings {
+        if !valid_id(w) {
+            bail!(crate::i18n::t("Alas inválidas", "Invalid wings"));
+        }
+    }
+    let v = signed_put(state, root, "wings", wings.as_deref(), wings_message).await?;
+    Ok(v["wings"].as_str().map(str::to_string))
 }
 
 /// Jar del mod para esta versión de Minecraft (26.3 sirve para 26.3.x).
@@ -257,6 +378,7 @@ mod tests {
         let vk = rsa::pkcs1v15::VerifyingKey::<rsa::sha2::Sha256>::new(key.to_public_key());
         assert!(vk.verify(msg.as_bytes(), &rsa::pkcs1v15::Signature::try_from(sig.to_vec().as_slice()).unwrap()).is_ok());
         assert_eq!(message("abc", 1, None), "tiquicapes:abc:1:");
+        assert_eq!(wings_message("abc", 1, Some("fuego")), "tiquiwings:abc:1:fuego");
     }
 
     #[test]

@@ -4,7 +4,10 @@
 	"package": "cr.tiquilauncher.capes.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"PlayerInfoMixin"
+		"PlayerInfoMixin",
+		"AvatarRendererMixin",
+		"AvatarRenderStateMixin",
+		"LivingEntityRendererAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

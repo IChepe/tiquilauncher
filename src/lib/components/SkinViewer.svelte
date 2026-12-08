@@ -7,11 +7,14 @@
   import { onMount } from "svelte";
   import { SkinViewer, WalkingAnimation } from "skinview3d";
   import { t } from "$lib/i18n.svelte";
+  import type { TiquiWing } from "$lib/api";
+  import { WingsModel } from "$lib/wings3d";
 
   let {
     skin,
     cape = null,
     capeAnim = null,
+    wings = null,
     model = "classic",
     width = 300,
     height = 420,
@@ -19,6 +22,8 @@
     skin: string | null;
     cape?: string | null;
     capeAnim?: CapeAnimation | null;
+    /** Alas de TiquiLauncher (se ven junto con la capa). */
+    wings?: TiquiWing | null;
     model?: "classic" | "slim";
     width?: number;
     height?: number;
@@ -86,6 +91,35 @@
     return () => {
       stop = true;
       clearInterval(timer);
+    };
+  });
+
+  $effect(() => {
+    const v = viewer;
+    const w = wings;
+    if (!v || !w) return;
+    let model: WingsModel | null = null;
+    let raf = 0;
+    let stop = false;
+    WingsModel.load(w).then((m) => {
+      if (stop) return m.dispose();
+      model = m;
+      v.playerObject.skin.body.add(m);
+      let last = performance.now();
+      const tick = (now: number) => {
+        m.update(Math.min(0.1, (now - last) / 1000));
+        last = now;
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }, () => {});
+    return () => {
+      stop = true;
+      cancelAnimationFrame(raf);
+      if (model) {
+        model.removeFromParent();
+        model.dispose();
+      }
     };
   });
 </script>

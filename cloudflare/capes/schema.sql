@@ -4,3 +4,10 @@ CREATE TABLE IF NOT EXISTS capes (
   cape TEXT NOT NULL,
   updated INTEGER NOT NULL
 );
+
+-- Alas de TiquiLauncher elegidas por cada jugador (independientes de la capa).
+CREATE TABLE IF NOT EXISTS wings (
+  uuid TEXT PRIMARY KEY,
+  wings TEXT NOT NULL,
+  updated INTEGER NOT NULL
+);

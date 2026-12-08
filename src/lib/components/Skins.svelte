@@ -3,7 +3,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { app } from "$lib/state.svelte";
-  import { api, type LibrarySkin, type SkinProfile, type TiquiCape } from "$lib/api";
+  import { api, type LibrarySkin, type SkinProfile, type TiquiCape, type TiquiWing } from "$lib/api";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import SkinThumb from "./SkinThumb.svelte";
@@ -67,6 +67,47 @@
     }
   }
 
+  // Alas de TiquiLauncher: van aparte de la capa, se pueden usar las dos a la vez
+  let tiquiWings = $state<TiquiWing[]>([]);
+  let myWings = $state<string | null>(null);
+  let wingsError = $state<string | null>(null);
+  let wingsSaving = $state(false);
+  let previewWings = $state<string | null>(null);
+  const shownWings = $derived(tiquiWings.find((w) => w.id === (previewWings ?? myWings)) ?? null);
+  const previewingWings = $derived(tiquiWings.find((w) => w.id === previewWings) ?? null);
+  /** background-position (en %) que muestra la capa de profundidad n de unas alas; fuera de rango, nada. */
+  const layerPos = (w: TiquiWing, n: number) => (w.layers > 1 ? (n / (w.layers - 1)) * 100 : 500);
+  const wingCollections = $derived.by(() => {
+    const groups = new Map<string, TiquiWing[]>();
+    for (const w of tiquiWings) {
+      const key = w.collection || "TiquiLauncher";
+      groups.set(key, [...(groups.get(key) ?? []), w]);
+    }
+    return [...groups];
+  });
+
+  async function loadWings() {
+    wingsError = null;
+    try {
+      [tiquiWings, myWings] = await Promise.all([api.wingsCatalog(), api.wingsCurrent()]);
+    } catch (e) {
+      wingsError = String(e);
+    }
+  }
+
+  async function chooseWings(id: string | null) {
+    wingsSaving = true;
+    try {
+      myWings = await api.wingsSet(id);
+      previewWings = null;
+      app.notify("ok", id ? t("¡Alas puestas! Los jugadores con TiquiLauncher las verán.") : t("Alas quitadas."));
+    } catch (e) {
+      app.notify("error", String(e));
+    } finally {
+      wingsSaving = false;
+    }
+  }
+
   async function chooseCape(id: string | null) {
     capeSaving = true;
     try {
@@ -96,6 +137,7 @@
     if (app.account) {
       load();
       loadCapes();
+      loadWings();
     }
     else loading = false;
   });
@@ -218,7 +260,7 @@
   <section class="skins">
     <div class="stage card">
       <div class="glow" aria-hidden="true"></div>
-      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={shownCape?.dataUrl ?? activeCape?.dataUrl ?? null} {capeAnim} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
+      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={shownCape?.dataUrl ?? activeCape?.dataUrl ?? null} {capeAnim} wings={shownWings} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
       <div class="nameplate">
         <strong>{profile.name}</strong>
         <small>{profile.skin?.variant === "slim" ? t("Modelo delgado (Alex)") : t("Modelo clásico (Steve)")}</small>
@@ -322,6 +364,69 @@
                     {#if c.frames > 1}<span class="anim" title={t("Animada")}>▶</span>{/if}
                   </div>
                   <span>{c.name}</span>
+                </button>
+              {/each}
+            </div>
+          {/each}
+        {/if}
+      </div>
+
+      <div class="card block">
+        <h2>{t("Alas de TiquiLauncher")} <span class="new">{t("Nuevo")}</span></h2>
+        <p class="muted">
+          {t("Alas animadas a juego con cada capa: aletean cuando caminas, saltas o vuelas, y se pliegan al agacharte. Se usan junto con tu capa. Gratis para todos.")}
+        </p>
+        {#if wingsError}
+          <div class="row">
+            <span class="muted">{t("No se pudieron cargar las alas.")}</span>
+            <button class="btn" onclick={loadWings}><Icon name="refresh" size={16} /> {t("Reintentar")}</button>
+          </div>
+        {:else if !tiquiWings.length}
+          <div class="row"><span class="spinner"></span></div>
+        {:else}
+          {#if previewingWings}
+            <div class="preview-bar">
+              <div>
+                <strong>{previewingWings.name}</strong>
+                <small>{[previewingWings.collection, previewingWings.series].filter(Boolean).join(" · ")}</small>
+              </div>
+              <button class="btn" disabled={wingsSaving} onclick={() => (previewWings = null)}>{t("Cancelar")}</button>
+              <button class="btn primary" disabled={wingsSaving} onclick={() => chooseWings(previewingWings.id)}>
+                {#if wingsSaving}<span class="spinner"></span>{:else}<Icon name="check" size={16} />{/if} {t("Ponérmelas")}
+              </button>
+            </div>
+          {/if}
+          <div class="capes">
+            <button class="cape" class:on={!myWings} disabled={wingsSaving} onclick={() => { previewWings = null; if (myWings) chooseWings(null); }}>
+              <div class="cape-img none"><Icon name="x" size={18} /></div>
+              <span>{t("Ninguna")}</span>
+            </button>
+          </div>
+          {#each wingCollections as [name, list] (name)}
+            <h3 class="collection">{name} <small>{list.length}</small></h3>
+            <div class="capes">
+              {#each list as w (w.id)}
+                <button
+                  class="cape wing"
+                  class:on={myWings === w.id}
+                  class:viewing={previewWings === w.id}
+                  title={[t(w.name), w.series].filter(Boolean).join(" · ")}
+                  disabled={wingsSaving}
+                  onclick={() => (previewWings = w.id === myWings ? null : w.id)}
+                >
+                  <div
+                    class="wing-img"
+                    style:--img="url({w.dataUrl})"
+                    style:--frames={w.frames}
+                    style:--layers={w.layers}
+                    style:--p1="{layerPos(w, 1)}%"
+                    style:--p2="{layerPos(w, 2)}%"
+                    style:--p3="{layerPos(w, 3)}%"
+                  >
+                    <i></i><i></i>
+                    {#if w.frames > 1}<span class="anim" title={t("Animada")}>▶</span>{/if}
+                  </div>
+                  <span>{t(w.name)}</span>
                 </button>
               {/each}
             </div>
@@ -546,6 +651,39 @@
     border-radius: 50%;
     font-size: 8px;
     color: #fff;
+    background: var(--accent);
+  }
+  /* Alas: el primer fotograma del ala con sus capas de profundidad una encima de otra (la textura
+     las trae una al lado de la otra), y su espejo al lado. */
+  .cape.wing {
+    width: 112px;
+  }
+  .wing-img {
+    position: relative;
+    display: flex;
+    width: 96px;
+    height: 48px;
+    margin: 8px 0;
+  }
+  .wing-img i {
+    flex: 1;
+    image-rendering: pixelated;
+    background-image: var(--img), var(--img), var(--img), var(--img);
+    background-size: calc(var(--layers) * 100%) calc(var(--frames) * 100%);
+    background-position: var(--p3) 0, var(--p2) 0, var(--p1) 0, 0 0;
+    background-repeat: no-repeat;
+  }
+  .wing-img i:first-child {
+    transform: scaleX(-1);
+  }
+  .new {
+    margin-left: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    vertical-align: middle;
+    color: var(--accent-contrast, #fff);
     background: var(--accent);
   }
   .cape-img.none {

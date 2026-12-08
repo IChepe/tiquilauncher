@@ -289,6 +289,22 @@ async fn capes_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, cape: 
 }
 
 #[tauri::command]
+async fn wings_catalog() -> CmdResult<Vec<capes::Wing>> {
+    capes::wing_catalog().await.map_err(err)
+}
+
+#[tauri::command]
+async fn wings_current(app: AppHandle) -> CmdResult<Option<String>> {
+    let Some(acc) = auth::saved_account(&root(&app)?) else { return Ok(None) };
+    capes::current_wings(&acc.uuid).await.map_err(err)
+}
+
+#[tauri::command]
+async fn wings_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, wings: Option<String>) -> CmdResult<Option<String>> {
+    capes::set_wings(&auth_state, &root(&app)?, wings).await.map_err(err)
+}
+
+#[tauri::command]
 fn capes_versions() -> Vec<String> {
     capes::supported_versions()
 }
@@ -474,6 +490,9 @@ pub fn run() {
             capes_frames,
             capes_current,
             capes_set,
+            wings_catalog,
+            wings_current,
+            wings_set,
             capes_versions,
             namemc_preview,
             namemc_apply,
