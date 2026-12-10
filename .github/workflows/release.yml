@@ -1,0 +1,160 @@
+# Publica una versión nueva de TiquiLauncher: compila Windows y Linux en GitHub y crea el release.
+#
+# Cómo se usa:
+#   1. Sube la versión en package.json, src-tauri/Cargo.toml y src-tauri/tauri.conf.json.
+#   2. Escribe las novedades en notas/<versión>.md.
+#   3. Sube los cambios a main y corre scripts/publicar.ps1 (crea y sube la etiqueta vX.Y.Z).
+#
+# Al subir la etiqueta:
+#   - "windows" compila el instalador (.exe) y lo firma para el actualizador.
+#   - "linux" compila AppImage, .deb y .rpm (usa linux.yml).
+#   - "publicar" crea el release con todo y un solo latest.json con las dos plataformas.
+#
+# "Run workflow" (manual) solo compila y guarda los archivos como artefactos, sin publicar nada.
+#
+# Secretos (Settings → Secrets and variables → Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           contenido de ~/.tauri/tiquilauncher.key (sin BOM)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  su contraseña (vacía si no tiene)
+#
+# La API key de CurseForge NO se usa aquí: el launcher habla con el servidor de Cloudflare.
+#
+# Firma de Windows (SignPath): cuando aprueben el proyecto, va en el paso marcado
+# "Firma de código (SignPath)". Hay que firmar ANTES de calcular el .sig del actualizador,
+# porque ese .sig depende de los bytes exactos del instalador.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      # Carpeta corta y conocida (ignora cualquier .cargo/config.toml local).
+      CARGO_TARGET_DIR: ${{ github.workspace }}\target
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> ../target
+
+      - name: Instalar dependencias de Node
+        run: npm ci
+
+      - name: Compilar (sin firma del actualizador)
+        shell: bash
+        run: npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Juntar instalador
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp target/release/bundle/nsis/*-setup.exe dist/
+          ls -la dist
+
+      # - name: Firma de código (SignPath)
+      #   Aquí irá el paso de SignPath cuando aprueben el proyecto: sube dist/*-setup.exe,
+      #   espera la firma y reemplaza el archivo por el firmado.
+
+      - name: Firma del actualizador
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Sin clave de firma (por ejemplo en un fork): no se genera el .sig."
+            exit 0
+          fi
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          for f in dist/*-setup.exe; do
+            # --app-version: igual que hace "tauri build", la versión queda dentro de la firma.
+            npm run tauri signer sign -- --app-version "$VER" "$f" < /dev/null
+          done
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiquilauncher-windows
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    uses: ./.github/workflows/linux.yml
+    secrets: inherit
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Revisar versión y archivos
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          CONF=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "$CONF" != "$VER" ]; then
+            echo "::error::La etiqueta es $TAG pero tauri.conf.json dice $CONF"; exit 1
+          fi
+          if [ ! -f "notas/$VER.md" ]; then
+            echo "::error::Falta notas/$VER.md con las novedades"; exit 1
+          fi
+          ls -la dist
+          for f in "dist/TiquiLauncher_${VER}_x64-setup.exe" "dist/TiquiLauncher_${VER}_x64-setup.exe.sig" \
+                   "dist/TiquiLauncher_${VER}_amd64.AppImage" "dist/TiquiLauncher_${VER}_amd64.AppImage.sig"; do
+            [ -f "$f" ] || { echo "::error::Falta $f"; exit 1; }
+          done
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Armar latest.json
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+          VER: ${{ steps.ver.outputs.ver }}
+        run: |
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          jq -n \
+            --arg version "$VER" \
+            --rawfile notes "notas/$VER.md" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --rawfile winsig "dist/TiquiLauncher_${VER}_x64-setup.exe.sig" \
+            --arg winurl "$BASE/TiquiLauncher_${VER}_x64-setup.exe" \
+            --rawfile linsig "dist/TiquiLauncher_${VER}_amd64.AppImage.sig" \
+            --arg linurl "$BASE/TiquiLauncher_${VER}_amd64.AppImage" \
+            '{version: $version, notes: $notes, pub_date: $date, platforms: {
+                "windows-x86_64": {signature: ($winsig | rtrimstr("\n")), url: $winurl},
+                "linux-x86_64":   {signature: ($linsig | rtrimstr("\n")), url: $linurl}
+              }}' > dist/latest.json
+          cat dist/latest.json
+
+      - name: Crear el release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VER: ${{ steps.ver.outputs.ver }}
+        run: |
+          (cd dist && sha256sum *.exe *.AppImage *.deb *.rpm) > sha256.txt
+          { cat "notas/$VER.md"; echo; echo "**SHA-256:**"; echo '```'; cat sha256.txt; echo '```'; } > notes.md
+          gh release create "$TAG" dist/* --title "TiquiLauncher $VER" --notes-file notes.md --verify-tag --latest

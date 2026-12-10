@@ -1,14 +1,15 @@
-# Publica una versión nueva de TiquiLauncher en GitHub Releases.
+# Publica una versión nueva de TiquiLauncher.
+#
+# Ya no compila en tu PC: sube la etiqueta vX.Y.Z y GitHub Actions (.github/workflows/release.yml)
+# compila Windows y Linux, firma el actualizador y crea el release con todo.
 #
 # Antes de correrlo:
 #   1. Sube la versión en package.json, src-tauri/Cargo.toml y src-tauri/tauri.conf.json.
 #   2. Escribe las novedades en notas/<versión>.md (las primeras líneas salen en el aviso).
+#   3. Haz commit y sube los cambios a main.
 #
 # Uso (desde la carpeta del proyecto):
 #   powershell -ExecutionPolicy Bypass -File scripts\publicar.ps1
-#
-# Necesita la clave privada de firma en %USERPROFILE%\.tauri\tiquilauncher.key
-# (o en la variable TAURI_SIGNING_PRIVATE_KEY). ¡Nunca la subas a GitHub!
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -19,50 +20,27 @@ $version = $conf.version
 $tag = "v$version"
 Write-Host "Publicando TiquiLauncher $version..." -ForegroundColor Green
 
-$notesFile = "notas\$version.md"
-if (-not (Test-Path $notesFile)) { throw "Falta $notesFile con las novedades de la versión." }
-
-if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
-  $keyPath = Join-Path $env:USERPROFILE ".tauri\tiquilauncher.key"
-  if (-not (Test-Path $keyPath)) { throw "No encuentro la clave de firma en $keyPath" }
-  $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content $keyPath -Raw).Trim()
+$pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
+if ($pkg.version -ne $version) { throw "package.json dice $($pkg.version) y tauri.conf.json dice $version." }
+if (-not (Select-String -Path "src-tauri\Cargo.toml" -Pattern "^version = `"$([regex]::Escape($version))`"" -Quiet)) {
+  throw "src-tauri\Cargo.toml no tiene la versión $version."
 }
-if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "" }
+if (-not (Test-Path "notas\$version.md")) { throw "Falta notas\$version.md con las novedades de la versión." }
 
-$env:Path += ";$env:USERPROFILE\.cargo\bin"
-npm run tauri build
-if ($LASTEXITCODE -ne 0) { throw "La compilación falló." }
+$branch = (git rev-parse --abbrev-ref HEAD).Trim()
+if ($branch -ne "main") { throw "Estás en la rama '$branch'. Cámbiate a main para publicar." }
+if (git status --porcelain) { throw "Hay cambios sin commit. Haz commit primero." }
+git fetch origin main --tags --quiet
+if ((git rev-parse HEAD).Trim() -ne (git rev-parse origin/main).Trim()) {
+  throw "Tu main no es igual a origin/main. Haz pull o push primero."
+}
+if (git tag --list $tag) { throw "La etiqueta $tag ya existe. Sube la versión." }
 
-# Carpeta de compilación (respeta src-tauri/.cargo/config.toml o CARGO_TARGET_DIR).
-# cargo solo lee ese config si se corre desde src-tauri.
-Push-Location src-tauri
-$target = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory
-Pop-Location
-$nsis = Join-Path $target "release\bundle\nsis"
-$setupName = "TiquiLauncher_${version}_x64-setup.exe"
-$setup = Join-Path $nsis $setupName
-$sig = "$setup.sig"
-if (-not (Test-Path $setup) -or -not (Test-Path $sig)) { throw "No encuentro $setupName o su firma .sig" }
+git tag -a $tag -m "TiquiLauncher $version"
+git push origin $tag
+if ($LASTEXITCODE -ne 0) { throw "No se pudo subir la etiqueta $tag." }
 
 $repo = (gh repo view --json nameWithOwner | ConvertFrom-Json).nameWithOwner
-# Se lee con [IO.File] (no Get-Content): en PowerShell 5.1 Get-Content agrega propiedades
-# ocultas que ConvertTo-Json mete en el JSON, y además no lee bien UTF-8 sin BOM.
-$utf8 = New-Object Text.UTF8Encoding $false
-$latest = [ordered]@{
-  version   = [string]$version
-  notes     = [IO.File]::ReadAllText((Resolve-Path $notesFile), $utf8)
-  pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-  platforms = [ordered]@{
-    "windows-x86_64" = [ordered]@{
-      signature = [IO.File]::ReadAllText($sig, $utf8).Trim()
-      url       = "https://github.com/$repo/releases/download/$tag/$setupName"
-    }
-  }
-}
-$latestPath = Join-Path $nsis "latest.json"
-# UTF-8 sin BOM: el actualizador no acepta BOM.
-[IO.File]::WriteAllText($latestPath, ($latest | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
-
-gh release create $tag $setup $latestPath --repo $repo --title "TiquiLauncher $version" --notes-file $notesFile --latest
-if ($LASTEXITCODE -ne 0) { throw "No se pudo crear la versión en GitHub." }
-Write-Host "Listo: https://github.com/$repo/releases/tag/$tag" -ForegroundColor Green
+Write-Host "Listo. GitHub está compilando (unos 15 minutos):" -ForegroundColor Green
+Write-Host "  https://github.com/$repo/actions/workflows/release.yml"
+Write-Host "Cuando termine, la versión queda en https://github.com/$repo/releases/tag/$tag"

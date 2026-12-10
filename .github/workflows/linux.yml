@@ -1,35 +1,30 @@
 # Compila TiquiLauncher para Linux (AppImage, .deb y .rpm) en Ubuntu.
 #
-# - Al publicar una versión en GitHub (scripts/publicar.ps1 la crea con el instalador de Windows),
-#   este flujo compila Linux, sube los paquetes a esa misma versión y agrega "linux-x86_64"
-#   al latest.json para que el AppImage se actualice solo.
+# - Lo llama release.yml al publicar una versión: deja los paquetes como artefacto
+#   "tiquilauncher-linux" y release.yml los sube al release junto con Windows.
 # - "Run workflow" (manual) o un push a la rama linux solo compila y guarda los paquetes
 #   como artefactos, para probarlos sin publicar nada.
 #
 # Secretos del repositorio (Settings → Secrets and variables → Actions):
 #   TAURI_SIGNING_PRIVATE_KEY           contenido de ~/.tauri/tiquilauncher.key (firma del actualizador)
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  su contraseña (vacía si no tiene)
-#   TIQUI_CF_API_KEY                    opcional: API key de CurseForge
 
 name: Linux
 
 on:
-  release:
-    types: [published]
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [linux]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.release.tag_name || github.ref }}
 
       - name: Dependencias del sistema
         run: |
@@ -55,7 +50,6 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          TIQUI_CF_API_KEY: ${{ secrets.TIQUI_CF_API_KEY }}
         run: |
           # Sin la clave de firma (por ejemplo en un fork) se compila igual, sin archivos del actualizador.
           if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
@@ -75,20 +69,4 @@ jobs:
         with:
           name: tiquilauncher-linux
           path: dist/*
-
-      - name: Subir a la versión y actualizar latest.json
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          gh release upload "$TAG" dist/*.AppImage dist/*.AppImage.sig dist/*.deb dist/*.rpm --clobber
-          APPIMAGE=$(basename dist/*.AppImage)
-          SIG=$(cat dist/*.AppImage.sig)
-          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APPIMAGE}"
-          # latest.json lo sube publicar.ps1 con Windows; se le agrega Linux sin tocar lo demás.
-          gh release download "$TAG" -p latest.json -O latest.json
-          jq --arg sig "$SIG" --arg url "$URL" \
-            '.platforms["linux-x86_64"] = {signature: $sig, url: $url}' latest.json > latest.new.json
-          mv latest.new.json latest.json
-          gh release upload "$TAG" latest.json --clobber
+          if-no-files-found: error
