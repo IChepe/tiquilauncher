@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from "$lib/state.svelte";
-  import { loaderName } from "$lib/api";
+  import { instanceKind } from "$lib/api";
   import Icon from "./Icon.svelte";
   import InstanceIcon from "./InstanceIcon.svelte";
   import PlayButton from "./PlayButton.svelte";
@@ -14,6 +14,9 @@
       <p class="muted">{t("Cada instancia tiene sus propios mundos, mods y ajustes.")}</p>
     </div>
     <div class="head-actions">
+      <button class="btn" disabled={app.importing} onclick={() => app.importModpack()} title={t("Abrir un .mrpack de Modrinth o un .zip de CurseForge")}>
+        <Icon name="upload" size={16} /> {app.importing ? (app.progress["import:modpack"]?.stage ?? t("Importando…")) : t("Importar modpack")}
+      </button>
       <button class="btn" onclick={() => app.browse("modpack", null)}><Icon name="download" size={16} /> {t("Instalar modpack")}</button>
       <button class="btn primary" onclick={() => (app.showNewInstance = true)}><Icon name="plus" size={16} /> {t("Nueva instancia")}</button>
     </div>
@@ -28,7 +31,7 @@
             <strong>{inst.name}</strong>
             <div class="tags">
               <span class="tag">{inst.version}</span>
-              <span class="tag" class:loader={inst.loader !== "vanilla"}>{loaderName(inst.loader)}</span>
+              <span class="tag" class:loader={inst.loader !== "vanilla"}>{instanceKind(inst)}</span>
               {#if app.running[inst.id]}<span class="tag live">● {t("En juego")}</span>{/if}
             </div>
           </div>

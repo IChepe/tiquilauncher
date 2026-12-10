@@ -8,14 +8,18 @@
 
   let name = $state("");
   let version = $state("");
-  let loader = $state<Loader>("fabric");
+  type Kind = Loader | "tiquiclient";
+  let loader = $state<Kind>("fabric");
+  const isClient = $derived(loader === "tiquiclient");
+  let clientVersions = $state<string[]>([]);
   let snapshots = $state(app.settings.showSnapshots);
   let versions = $state<VersionEntry[]>([]);
   let loading = $state(true);
   let saving = $state(false);
   let error = $state<string | null>(null);
 
-  const loaders: { id: Loader; label: string; desc: string }[] = [
+  const loaders: { id: Kind; label: string; desc: string }[] = [
+    { id: "tiquiclient", label: "TiquiClient", desc: "Mods PvP, HUD y FPS Boost" },
     { id: "vanilla", label: "Vanilla", desc: "El juego tal cual" },
     { id: "fabric", label: "Fabric", desc: "Mods ligeros y rápidos" },
     { id: "quilt", label: "Quilt", desc: "Compatible con Fabric" },
@@ -25,12 +29,21 @@
   // Forge pide que quien automatice su instalación invite a apoyarlos.
   const FORGE_SUPPORT = "https://www.patreon.com/LexManos/";
 
+  // TiquiClient solo existe para algunas versiones: la lista se limita a esas.
+  const shown = $derived(isClient ? versions.filter((v) => clientVersions.includes(v.id)) : versions);
+
+  function pick(id: Kind) {
+    loader = id;
+    if (!shown.some((v) => v.id === version)) version = shown[0]?.id ?? "";
+  }
+
   async function load() {
     loading = true;
     error = null;
     try {
+      if (!clientVersions.length) clientVersions = await api.tiquiclientVersions().catch(() => []);
       versions = await api.versions(snapshots);
-      if (!versions.some((v) => v.id === version)) version = versions[0]?.id ?? "";
+      if (!shown.some((v) => v.id === version)) version = shown[0]?.id ?? "";
     } catch (e) {
       error = String(e);
     } finally {
@@ -46,8 +59,12 @@
     saving = true;
     error = null;
     try {
-      const label = loader === "vanilla" ? "" : ` ${loaders.find((l) => l.id === loader)?.label}`;
-      await app.create(name.trim() || `Minecraft ${version}${label}`, version, loader);
+      if (isClient) {
+        await app.create(name.trim() || `TiquiClient ${version}`, version, "fabric", "tiquiclient");
+      } else {
+        const label = loader === "vanilla" ? "" : ` ${loaders.find((l) => l.id === loader)?.label}`;
+        await app.create(name.trim() || `Minecraft ${version}${label}`, version, loader as Loader);
+      }
       app.showNewInstance = false;
       app.view = "home";
     } catch (err) {
@@ -67,20 +84,26 @@
     <label class="field">
       <span>{t("Nombre")}</span>
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={name} placeholder={version ? `Minecraft ${version}` : t("Mi mundo")} maxlength="40" autofocus />
+      <input bind:value={name} placeholder={version ? (isClient ? `TiquiClient ${version}` : `Minecraft ${version}`) : t("Mi mundo")} maxlength="40" autofocus />
     </label>
 
     <div class="field">
       <span>{t("Tipo")}</span>
       <div class="loaders">
         {#each loaders as l}
-          <button type="button" class="loader" class:on={loader === l.id} onclick={() => (loader = l.id)}>
-            <strong>{l.label}</strong>
+          <button type="button" class="loader" class:on={loader === l.id} class:client={l.id === "tiquiclient"} onclick={() => pick(l.id)}>
+            <strong>{l.label}{#if l.id === "tiquiclient"}<span class="badge">{t("Nuevo")}</span>{/if}</strong>
             <small>{t(l.desc)}</small>
           </button>
         {/each}
       </div>
     </div>
+
+    {#if isClient}
+      <p class="note">
+        {t("Minecraft con Fabric y el menú de TiquiClient (Shift derecho): FPS, CPS, Keystrokes, Zoom, Freelook, mira propia y más. La primera vez se descargan Fabric API, Sodium, Lithium, FerriteCore y EntityCulling desde Modrinth.")}
+      </p>
+    {/if}
 
     {#if loader === "forge" || loader === "neoforge"}
       <p class="note">
@@ -96,16 +119,18 @@
       <span>{t("Versión de Minecraft")}</span>
       <select bind:value={version} disabled={loading}>
         {#if loading}<option>{t("Cargando versiones…")}</option>{/if}
-        {#each versions as v (v.id)}
+        {#each shown as v (v.id)}
           <option value={v.id}>{v.id}{v.type === "snapshot" ? "  (snapshot)" : ""}</option>
         {/each}
       </select>
     </label>
 
-    <label class="check">
-      <input type="checkbox" bind:checked={snapshots} onchange={load} />
-      <span>{t("Mostrar snapshots")}</span>
-    </label>
+    {#if !isClient}
+      <label class="check">
+        <input type="checkbox" bind:checked={snapshots} onchange={load} />
+        <span>{t("Mostrar snapshots")}</span>
+      </label>
+    {/if}
 
     {#if error}<p class="error">{error}</p>{/if}
   </form>
@@ -164,6 +189,24 @@
   .loader small {
     font-size: 11px;
     color: var(--muted);
+  }
+  .loader strong {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .loader.client:not(.on) {
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   }
   .loader.on {
     border-color: var(--accent);

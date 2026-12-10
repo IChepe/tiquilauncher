@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from "$lib/state.svelte";
-  import { api, loaderName, type ContentItem, type ContentKind } from "$lib/api";
+  import { api, instanceKind, type ContentItem, type ContentKind } from "$lib/api";
   import Icon from "./Icon.svelte";
   import InstanceIcon from "./InstanceIcon.svelte";
   import PlayButton from "./PlayButton.svelte";
@@ -19,6 +19,7 @@
   let confirmDelete = $state(false);
   let filter = $state("");
   let pickIcon = $state(false);
+  let exportMenu = $state(false);
 
   const visible = $derived(items.filter((i) => i.title.toLowerCase().includes(filter.toLowerCase())));
 
@@ -77,11 +78,27 @@
         <h1 class="h1">{inst.name}</h1>
         <div class="tags">
           <span class="tag">Minecraft {inst.version}</span>
-          <span class="tag" class:loader={inst.loader !== "vanilla"}>{loaderName(inst.loader)} {inst.loaderVersion ?? ""}</span>
+          <span class="tag" class:loader={inst.loader !== "vanilla"}>{instanceKind(inst)} {inst.client ? "" : (inst.loaderVersion ?? "")}</span>
         </div>
       </div>
       <div class="actions">
         <button class="btn icon" title={t("Abrir carpeta")} onclick={() => app.openFolder(inst.id)}><Icon name="folder" /></button>
+        <div class="export">
+          <button class="btn" disabled={app.exporting === inst.id} onclick={() => (exportMenu = !exportMenu)}>
+            <Icon name="upload" size={16} />
+            {app.exporting === inst.id ? (app.progress[`export:${inst.id}`]?.stage ?? t("Exportando…")) : t("Exportar")}
+          </button>
+          {#if exportMenu}
+            <div class="menu card">
+              <button onclick={() => { exportMenu = false; app.exportModpack(inst, "modrinth"); }}>
+                <strong>Modrinth</strong><span>.mrpack</span>
+              </button>
+              <button onclick={() => { exportMenu = false; app.exportModpack(inst, "curseforge"); }}>
+                <strong>CurseForge</strong><span>.zip</span>
+              </button>
+            </div>
+          {/if}
+        </div>
         {#if confirmDelete}
           <button class="btn danger" onclick={() => app.remove(inst.id)}>{t("¿Borrar todo?")}</button>
         {:else}
@@ -197,6 +214,36 @@
   .tag.loader {
     color: var(--accent);
     background: var(--accent-soft);
+  }
+  .export {
+    position: relative;
+  }
+  .export .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    min-width: 190px;
+    padding: 6px;
+    gap: 2px;
+  }
+  .export .menu button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    text-align: left;
+  }
+  .export .menu button:hover {
+    background: var(--hover, rgba(255, 255, 255, 0.06));
+  }
+  .export .menu span {
+    opacity: 0.6;
+    font-size: 12px;
   }
   .actions {
     display: flex;

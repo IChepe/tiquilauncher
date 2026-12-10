@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from "$lib/state.svelte";
-  import { api, formatCount, loaderName, type ProjectHit } from "$lib/api";
+  import { api, formatCount, instanceKind, type ProjectHit } from "$lib/api";
   import HeroArt from "./HeroArt.svelte";
   import Icon from "./Icon.svelte";
   import InstanceIcon from "./InstanceIcon.svelte";
@@ -32,7 +32,7 @@
   });
   const chip = $derived.by(() => {
     if (!sel) return "";
-    const parts = [sel.loader === "vanilla" ? "Vanilla" : `${loaderName(sel.loader)} ${(sel.loaderVersion ?? "").split(".").slice(0, 2).join(".")}`.trim()];
+    const parts = [sel.loader === "vanilla" ? "Vanilla" : sel.client ? instanceKind(sel) : `${instanceKind(sel)} ${(sel.loaderVersion ?? "").split(".").slice(0, 2).join(".")}`.trim()];
     if (modCount !== null) parts.push(modCount === 1 ? t("1 mod") : t("{n} mods", { n: modCount }));
     else parts.push(sel.version);
     parts.push(`${Math.round(app.settings.ramMb / 1024)} GB RAM`);
@@ -58,7 +58,7 @@
       <p class="eyebrow">{t(app.theme.eyebrow)}<FrogMark size={19} /></p>
       <h1>{app.theme.greeting(app.playerName)}</h1>
       {#if sel}
-        <p class="sub">{t("Última partida:")} {sel.name} · {sel.version} {loaderName(sel.loader)} · {ago(sel.lastPlayed)}</p>
+        <p class="sub">{t("Última partida:")} {sel.name} · {sel.version} {instanceKind(sel)} · {ago(sel.lastPlayed)}</p>
         <div class="gap"></div>
         <div class="actions">
           <PlayButton instance={sel} big />
@@ -96,7 +96,7 @@
           <InstanceIcon name={inst.name} url={inst.iconUrl} data={inst.iconData} index={inst.accent} size={48} />
           <div class="info">
             <strong>{inst.name}</strong>
-            <small>{inst.version} · {loaderName(inst.loader)}</small>
+            <small>{inst.version} · {instanceKind(inst)}</small>
           </div>
           <PlayButton instance={inst} mini />
         </div>

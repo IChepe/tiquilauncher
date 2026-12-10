@@ -16,6 +16,8 @@ export type Instance = {
   created: number;
   lastPlayed?: number | null;
   accent: number;
+  /** Cliente integrado: "tiquiclient" = Fabric con el mod TiquiClient y FPS Boost. */
+  client?: string | null;
 };
 
 export type Settings = {
@@ -121,8 +123,8 @@ export const api = {
   appInfo: () => invoke<{ version: string; curseforge: boolean }>("app_info"),
   versions: (snapshots: boolean) => invoke<VersionEntry[]>("get_versions", { snapshots }),
   listInstances: () => invoke<Instance[]>("list_instances"),
-  createInstance: (name: string, version: string, loader: Loader) =>
-    invoke<Instance>("create_instance", { name, version, loader }),
+  createInstance: (name: string, version: string, loader: Loader, client: string | null = null) =>
+    invoke<Instance>("create_instance", { name, version, loader, client }),
   deleteInstance: (id: string) => invoke<void>("delete_instance", { id }),
   openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
   gameTextures: (paths: string[]) => invoke<Record<string, string>>("game_textures", { paths }),
@@ -154,6 +156,7 @@ export const api = {
   wingsCurrent: () => invoke<string | null>("wings_current"),
   wingsSet: (wings: string | null) => invoke<string | null>("wings_set", { wings }),
   capesVersions: () => invoke<string[]>("capes_versions"),
+  tiquiclientVersions: () => invoke<string[]>("tiquiclient_versions"),
   namemcOpen: () => invoke<void>("namemc_open"),
   namemcPreview: (link: string) =>
     invoke<{ reference: string; dataUrl: string; variant: "classic" | "slim" | null; label: string }>("namemc_preview", { link }),
@@ -176,6 +179,9 @@ export const api = {
   install: (instance: string, project: string, kind: ContentKind, world: string | null) =>
     invoke<string[]>("mr_install", { instance, project, kind, world }),
   installModpack: (project: string) => invoke<ModpackResult>("mr_install_modpack", { project }),
+  importModpack: (path: string) => invoke<ModpackResult>("import_modpack", { path }),
+  exportModpack: (instance: string, format: "modrinth" | "curseforge", path: string) =>
+    invoke<void>("export_modpack", { instance, format, path }),
   listContent: (instance: string, kind: ContentKind) => invoke<ContentItem[]>("list_content", { instance, kind }),
   toggleContent: (instance: string, kind: ContentKind, file: string, enabled: boolean) =>
     invoke<void>("toggle_content", { instance, kind, file, enabled }),
@@ -188,6 +194,11 @@ export function formatCount(n: number) {
   if (n >= 1e6) return `${(n / 1e6).toFixed(1)} M`;
   if (n >= 1e3) return `${(n / 1e3).toFixed(1)} k`;
   return String(n);
+}
+
+/** Nombre del tipo de instancia para mostrar: "TiquiClient" o el cargador. */
+export function instanceKind(inst: { loader: string; client?: string | null }) {
+  return inst.client === "tiquiclient" ? "TiquiClient" : loaderName(inst.loader);
 }
 
 export function loaderName(l: string) {

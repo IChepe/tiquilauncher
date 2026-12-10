@@ -358,7 +358,27 @@ pub async fn install_modpack(
             bail!(crate::i18n::t("El modpack llegó dañado (hash incorrecto)", "The modpack arrived damaged (wrong hash)"));
         }
     }
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).context(crate::i18n::t("Modpack inválido", "Invalid modpack"))?;
+    install_zip(
+        app,
+        root,
+        &key_name,
+        bytes.to_vec(),
+        m["name"].as_str().unwrap_or("Modpack"),
+        m["logo"]["thumbnailUrl"].as_str().map(String::from),
+    )
+    .await
+}
+
+/// Crea una instancia a partir del .zip de un modpack de CurseForge (descargado o importado del disco).
+pub async fn install_zip(
+    app: &AppHandle,
+    root: &std::path::Path,
+    key_name: &str,
+    bytes: Vec<u8>,
+    fallback_name: &str,
+    icon_url: Option<String>,
+) -> Result<(Instance, Vec<ManualFile>)> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).context(crate::i18n::t("Modpack inválido", "Invalid modpack"))?;
     let manifest: Value = {
         let mut f = zip.by_name("manifest.json").context(crate::i18n::t("El modpack no tiene manifest.json", "The modpack has no manifest.json"))?;
         let mut s = String::new();
@@ -386,14 +406,15 @@ pub async fn install_modpack(
         _ => ("vanilla", String::new()),
     };
 
-    let name = manifest["name"].as_str().or(m["name"].as_str()).unwrap_or("Modpack");
+    let name: String = manifest["name"].as_str().unwrap_or(fallback_name).chars().take(40).collect();
+    let name = if name.trim().is_empty() { "Modpack".to_string() } else { name };
     let inst = instances::create(
         root,
-        name,
+        &name,
         mc,
         loader_name,
         (loader_name != "vanilla").then_some(loader_version),
-        m["logo"]["thumbnailUrl"].as_str().map(String::from),
+        icon_url,
     )?;
     let inst_dir = instances::instance_dir(root, &inst.id)?;
 

@@ -9,11 +9,13 @@ mod instances;
 mod java;
 mod launch;
 mod loader;
+mod modpack;
 mod modrinth;
 mod mojang;
 mod namemc;
 mod skins;
 mod textures;
+mod tiquiclient;
 
 use auth::{Account, AuthState, DeviceCode};
 use instances::{Instance, Settings};
@@ -73,13 +75,42 @@ fn list_instances(app: AppHandle) -> CmdResult<Vec<Instance>> {
 }
 
 #[tauri::command]
-async fn create_instance(app: AppHandle, name: String, version: String, loader: String) -> CmdResult<Instance> {
+async fn create_instance(
+    app: AppHandle,
+    name: String,
+    version: String,
+    loader: String,
+    client: Option<String>,
+) -> CmdResult<Instance> {
+    if let Some(c) = client.as_deref() {
+        if c != tiquiclient::ID || loader != "fabric" {
+            return Err(crate::i18n::t("Cliente no soportado", "Unsupported client").into());
+        }
+        if !tiquiclient::is_supported(&version) {
+            return Err(crate::i18n::t(
+                "TiquiClient no está disponible para esta versión de Minecraft",
+                "TiquiClient isn't available for this Minecraft version",
+            )
+            .into());
+        }
+    }
     let loader_version = match loader.as_str() {
         "vanilla" => None,
         "fabric" | "quilt" | "forge" | "neoforge" => Some(loader::latest_version(&loader, &version).await.map_err(err)?),
         _ => return Err(crate::i18n::t("Cargador no soportado", "Unsupported mod loader").into()),
     };
-    instances::create(&root(&app)?, &name, &version, &loader, loader_version, None).map_err(err)
+    let root = root(&app)?;
+    let mut inst = instances::create(&root, &name, &version, &loader, loader_version, None).map_err(err)?;
+    if client.is_some() {
+        inst.client = client;
+        instances::save(&root, &inst).map_err(err)?;
+    }
+    Ok(inst)
+}
+
+#[tauri::command]
+fn tiquiclient_versions() -> Vec<String> {
+    tiquiclient::supported_versions()
 }
 
 #[tauri::command]
@@ -424,6 +455,22 @@ async fn mr_install_modpack(app: AppHandle, project: String) -> CmdResult<Modpac
 }
 
 #[tauri::command]
+async fn import_modpack(app: AppHandle, path: String) -> CmdResult<ModpackResult> {
+    let root = root(&app)?;
+    let (instance, manual) = modpack::import(&app, &root, std::path::Path::new(&path)).await.map_err(err)?;
+    Ok(ModpackResult { instance, manual })
+}
+
+#[tauri::command]
+async fn export_modpack(app: AppHandle, instance: String, format: String, path: String) -> CmdResult<()> {
+    if format != "modrinth" && format != "curseforge" {
+        return Err("Formato desconocido".into());
+    }
+    let root = root(&app)?;
+    modpack::export(&app, &root, &instance, &format, std::path::Path::new(&path)).await.map_err(err)
+}
+
+#[tauri::command]
 fn list_content(app: AppHandle, instance: String, kind: String) -> CmdResult<Vec<modrinth::ContentItem>> {
     modrinth::list_content(&root(&app)?, &instance, &kind).map_err(err)
 }
@@ -494,6 +541,7 @@ pub fn run() {
             wings_current,
             wings_set,
             capes_versions,
+            tiquiclient_versions,
             namemc_preview,
             namemc_apply,
             cape_set,
@@ -502,6 +550,8 @@ pub fn run() {
             mr_search,
             mr_install,
             mr_install_modpack,
+            import_modpack,
+            export_modpack,
             list_content,
             toggle_content,
             delete_content,

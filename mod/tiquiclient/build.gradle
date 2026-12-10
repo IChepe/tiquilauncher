@@ -1,0 +1,61 @@
+// TiquiClient Core: menú del Shift derecho, editor de HUD y módulos (FPS, CPS, Zoom, Freelook…).
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+base {
+	archivesName = "tiquiclient-${project.minecraft_version}"
+}
+
+repositories {
+	mavenCentral()
+	// Solo para probar FPS Boost en runClient; el launcher los descarga de Modrinth.
+	exclusiveContent {
+		forRepository { maven { url "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	modLocalRuntime "maven.modrinth:sodium:mc1.20.1-0.5.13-fabric"
+	modLocalRuntime "maven.modrinth:lithium:mc1.20.1-0.11.4-fabric"
+	modLocalRuntime "maven.modrinth:ferrite-core:6.0.1"
+}
+
+processResources {
+	def props = [version: project.version, minecraft: project.minecraft_version]
+	inputs.properties props
+	filesMatching("fabric.mod.json") {
+		expand props
+	}
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(17)
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 17
+	it.options.encoding = "UTF-8"
+}
+
+jar {
+	from("LICENSE") {
+		rename { "LICENSE_tiquiclient" }
+	}
+}
+
+// En desarrollo Loom usa LWJGL 3.3.2; el juego real (y el launcher) usa 3.3.1, que es lo que Sodium pide.
+loom {
+	runs {
+		client {
+			vmArg "-Dsodium.checks.issue2561=false"
+		}
+	}
+}

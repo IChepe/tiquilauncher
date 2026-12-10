@@ -225,6 +225,8 @@ pub async fn prepare(
     tokio::fs::create_dir_all(&game_dir).await?;
     // Capas de TiquiLauncher: pone o quita el mod TiquiCapes según el ajuste y la versión.
     crate::capes::sync_mod(&game_dir, inst, settings.capes)?;
+    // TiquiClient: su jar, Fabric API y (la primera vez) los mods de FPS Boost.
+    crate::tiquiclient::sync(app, root, inst, &game_dir).await?;
 
     // 1. Juego + librerías
     let client_jar = ver_dir.join(format!("{}.jar", v.id));

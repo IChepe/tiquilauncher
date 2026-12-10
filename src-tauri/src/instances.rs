@@ -27,6 +27,9 @@ pub struct Instance {
     /// Ícono elegido por el usuario (bloque, objeto, cabeza de mob o imagen propia), como PNG en data URL.
     #[serde(default)]
     pub icon_data: Option<String>,
+    /// Cliente integrado: "tiquiclient" = Fabric con el mod TiquiClient y FPS Boost.
+    #[serde(default)]
+    pub client: Option<String>,
 }
 
 fn vanilla() -> String {
@@ -154,6 +157,7 @@ pub fn create(
         loader_version,
         icon_url,
         icon_data: None,
+        client: None,
     };
     save(root, &inst)?;
     Ok(inst)

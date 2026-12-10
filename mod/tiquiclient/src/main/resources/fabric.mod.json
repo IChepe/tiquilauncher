@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "tiquiclient",
+  "version": "${version}",
+  "name": "TiquiClient",
+  "description": "El cliente de TiquiLauncher: menú con Shift derecho, mods integrados y cosméticos.",
+  "authors": ["TiquiLauncher"],
+  "contact": { "sources": "https://github.com/IChepe/tiquilauncher" },
+  "license": "MIT",
+  "icon": "assets/tiquiclient/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["cr.tiquilauncher.client.TiquiClient"]
+  },
+  "mixins": ["tiquiclient.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "~${minecraft}",
+    "java": ">=17"
+  }
+}

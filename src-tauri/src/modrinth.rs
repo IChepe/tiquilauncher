@@ -290,7 +290,7 @@ pub fn list_content(root: &Path, inst_id: &str, kind: &str) -> Result<Vec<Conten
     for e in entries.flatten() {
         let file = e.file_name().to_string_lossy().into_owned();
         // El mod de capas lo maneja el launcher: no se muestra en la lista.
-        if folder == "mods" && crate::capes::is_mod_file(&file) {
+        if folder == "mods" && (crate::capes::is_mod_file(&file) || crate::tiquiclient::is_mod_file(&file)) {
             continue;
         }
         let enabled = !file.ends_with(".disabled");
@@ -381,7 +381,27 @@ pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Res
             bail!(crate::i18n::t("El modpack llegó dañado (hash incorrecto)", "The modpack arrived damaged (wrong hash)"));
         }
     }
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).context(crate::i18n::t("Archivo .mrpack inválido", "Invalid .mrpack file"))?;
+    install_mrpack(
+        app,
+        root,
+        &key,
+        bytes.to_vec(),
+        proj["title"].as_str().unwrap_or("Modpack"),
+        proj["icon_url"].as_str().map(String::from),
+    )
+    .await
+}
+
+/// Crea una instancia a partir del contenido de un archivo .mrpack (descargado o importado del disco).
+pub async fn install_mrpack(
+    app: &AppHandle,
+    root: &Path,
+    key: &str,
+    bytes: Vec<u8>,
+    fallback_name: &str,
+    icon_url: Option<String>,
+) -> Result<Instance> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).context(crate::i18n::t("Archivo .mrpack inválido", "Invalid .mrpack file"))?;
     let index: Value = {
         let mut f = zip.by_name("modrinth.index.json").context(crate::i18n::t("El modpack no tiene índice", "The modpack has no index"))?;
         let mut s = String::new();
@@ -390,27 +410,25 @@ pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Res
     };
     let deps = &index["dependencies"];
     let mc = deps["minecraft"].as_str().ok_or_else(|| anyhow!(crate::i18n::t("El modpack no indica la versión de Minecraft", "The modpack doesn't say which Minecraft version it uses")))?;
-    let (loader_name, loader_version) = if let Some(v) = deps["fabric-loader"].as_str() {
-        ("fabric", v)
-    } else if let Some(v) = deps["quilt-loader"].as_str() {
-        ("quilt", v)
-    } else if let Some(v) = deps["neoforge"].as_str() {
-        ("neoforge", v)
-    } else if let Some(v) = deps["forge"].as_str() {
-        ("forge", v)
-    } else {
+    let known = ["minecraft", "fabric-loader", "quilt-loader", "neoforge", "forge"];
+    if deps.as_object().is_some_and(|d| d.keys().any(|k| !known.contains(&k.as_str()))) {
         bail!(crate::i18n::t("Este modpack usa un cargador que TiquiLauncher todavía no soporta.", "This modpack uses a mod loader TiquiLauncher doesn't support yet."));
+    }
+    let (loader_name, loader_version) = if let Some(v) = deps["fabric-loader"].as_str() {
+        ("fabric", Some(v))
+    } else if let Some(v) = deps["quilt-loader"].as_str() {
+        ("quilt", Some(v))
+    } else if let Some(v) = deps["neoforge"].as_str() {
+        ("neoforge", Some(v))
+    } else if let Some(v) = deps["forge"].as_str() {
+        ("forge", Some(v))
+    } else {
+        ("vanilla", None)
     };
 
-    let name = index["name"].as_str().or(proj["title"].as_str()).unwrap_or("Modpack");
-    let inst = instances::create(
-        root,
-        name,
-        mc,
-        loader_name,
-        Some(loader_version.to_string()),
-        proj["icon_url"].as_str().map(String::from),
-    )?;
+    let name: String = index["name"].as_str().unwrap_or(fallback_name).chars().take(40).collect();
+    let name = if name.trim().is_empty() { "Modpack".to_string() } else { name };
+    let inst = instances::create(root, &name, mc, loader_name, loader_version.map(String::from), icon_url)?;
     let inst_dir = instances::instance_dir(root, &inst.id)?;
 
     let result: Result<()> = async {

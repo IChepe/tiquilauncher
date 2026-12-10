@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   api,
   type Account,
@@ -216,8 +217,8 @@ class AppState {
     }
   }
 
-  async create(name: string, version: string, loader: Instance["loader"]) {
-    const inst = await api.createInstance(name, version, loader);
+  async create(name: string, version: string, loader: Instance["loader"], client: string | null = null) {
+    const inst = await api.createInstance(name, version, loader, client);
     await this.refresh();
     this.selectedId = inst.id;
     return inst;
@@ -301,6 +302,54 @@ class AppState {
     } finally {
       this.installing[project] = false;
       delete this.progress[`install:${project}`];
+    }
+  }
+
+  // ---------- Importar / exportar modpacks (.mrpack y CurseForge .zip) ----------
+
+  importing = $state(false);
+  exporting = $state<string | null>(null);
+
+  async importModpack() {
+    if (this.importing) return;
+    const path = await open({
+      multiple: false,
+      filters: [{ name: t("Modpack de Modrinth o CurseForge"), extensions: ["mrpack", "zip"] }],
+    });
+    if (!path || Array.isArray(path)) return;
+    this.importing = true;
+    try {
+      const { instance: inst, manual } = await api.importModpack(path);
+      await this.refresh();
+      this.selectedId = inst.id;
+      if (manual.length) this.manualFiles = { instance: inst.id, name: inst.name, files: manual };
+      else this.notify("ok", t("Modpack \"{name}\" importado y listo para jugar.", { name: inst.name }));
+    } catch (e) {
+      this.notify("error", String(e));
+    } finally {
+      this.importing = false;
+      delete this.progress["import:modpack"];
+    }
+  }
+
+  async exportModpack(inst: Instance, format: "modrinth" | "curseforge") {
+    if (this.exporting) return;
+    const ext = format === "modrinth" ? "mrpack" : "zip";
+    const safe = inst.name.replace(/[\\/:*?"<>|]/g, "_").trim() || "modpack";
+    const path = await save({
+      defaultPath: `${safe}.${ext}`,
+      filters: [{ name: format === "modrinth" ? "Modrinth (.mrpack)" : "CurseForge (.zip)", extensions: [ext] }],
+    });
+    if (!path) return;
+    this.exporting = inst.id;
+    try {
+      await api.exportModpack(inst.id, format, path);
+      this.notify("ok", t("Modpack exportado en {path}", { path }));
+    } catch (e) {
+      this.notify("error", String(e));
+    } finally {
+      this.exporting = null;
+      delete this.progress[`export:${inst.id}`];
     }
   }
 
