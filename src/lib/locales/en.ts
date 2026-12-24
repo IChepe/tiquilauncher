@@ -125,6 +125,12 @@ const en: Record<string, string> = {
   "Cada instancia tiene sus propios mundos, mods y ajustes.": "Each instance has its own worlds, mods and settings.",
   "Instalar modpack": "Install modpack",
   "Importar modpack": "Import modpack",
+  "Instalar {title}": "Install {title}",
+  "Cargador de mods": "Mod loader",
+  "Versión del modpack": "Modpack version",
+  "Más reciente": "Latest",
+  "No hay versiones para esa combinación.": "There are no versions for that combination.",
+  "Este modpack no tiene versiones para Fabric, Quilt, Forge ni NeoForge.": "This modpack has no versions for Fabric, Quilt, Forge or NeoForge.",
   "Importando…": "Importing…",
   "Abrir un .mrpack de Modrinth o un .zip de CurseForge": "Open a Modrinth .mrpack or a CurseForge .zip",
   "Modpack de Modrinth o CurseForge": "Modrinth or CurseForge modpack",
@@ -163,6 +169,8 @@ const en: Record<string, string> = {
   "Mods PvP, HUD y FPS Boost": "PvP mods, HUD and FPS Boost",
   "Minecraft con Fabric y el menú de TiquiClient (Shift derecho): FPS, CPS, Keystrokes, Zoom, Freelook, mira propia y más. La primera vez se descargan Fabric API, Sodium, Lithium, FerriteCore y EntityCulling desde Modrinth.":
     "Minecraft with Fabric and the TiquiClient menu (Right Shift): FPS, CPS, Keystrokes, Zoom, Freelook, custom crosshair and more. The first time, Fabric API, Sodium, Lithium, FerriteCore and EntityCulling are downloaded from Modrinth.",
+  "Minecraft 1.8.9 con el menú de TiquiClient (Shift derecho): FPS, CPS, Keystrokes, Zoom, Freelook, mira propia y más. En esta versión no hay FPS Boost: los mods de rendimiento no existen para la 1.8.9.":
+    "Minecraft 1.8.9 with the TiquiClient menu (Right Shift): FPS, CPS, Keystrokes, Zoom, Freelook, custom crosshair and more. This version has no FPS Boost: the performance mods don't exist for 1.8.9.",
   "Compatible con Fabric": "Fabric-compatible",
   "Mods grandes, versiones nuevas": "Big mods, new versions",
   "El clásico de los mods": "The modding classic",
@@ -372,6 +380,27 @@ const en: Record<string, string> = {
   "Ponérmelas": "Wear them",
   "¡Alas puestas! Los jugadores con TiquiLauncher las verán.": "Wings on! Players using TiquiLauncher will see them.",
   "Alas quitadas.": "Wings removed.",
+
+  // ---------- Sombreros ----------
+  "Sombreros": "Hats",
+  "Navidad Update": "Christmas Update",
+  "50 sombreros navideños en 3D: se mueven, brillan y parpadean. Los ven los jugadores que usan TiquiClient":
+    "50 Christmas hats in 3D: they move, glow and blink. Players using TiquiClient can see them",
+  "Gratis para todos.": "Free for everyone.",
+  "No se pudieron cargar los sombreros.": "Couldn't load the hats.",
+  "Ponérmelo": "Wear it",
+  "Ninguno": "None",
+  "¡Sombrero puesto! Los jugadores con TiquiClient lo verán.": "Hat on! Players using TiquiClient will see it.",
+  "Sombrero quitado.": "Hat removed.",
+  "Gorros de Santa": "Santa hats",
+  "Renos": "Reindeer",
+  "Criaturas de invierno": "Winter creatures",
+  "Luces y adornos": "Lights and ornaments",
+  "Coronas": "Crowns",
+  "Dulces": "Sweets",
+  "Bien abrigados": "Bundled up",
+  "Bandanas": "Bandanas",
+  "Navidad tica": "Costa Rican Christmas",
 };
 
 export default en;

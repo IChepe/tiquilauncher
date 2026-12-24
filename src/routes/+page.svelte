@@ -13,6 +13,7 @@
   import Console from "$lib/components/Console.svelte";
   import NewInstanceModal from "$lib/components/NewInstanceModal.svelte";
   import WorldPicker from "$lib/components/WorldPicker.svelte";
+  import PackPicker from "$lib/components/PackPicker.svelte";
   import ManualFiles from "$lib/components/ManualFiles.svelte";
   import UpdateBanner from "$lib/components/UpdateBanner.svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -56,6 +57,7 @@
 {#if app.showLogin}<Login />{/if}
 {#if app.showNewInstance}<NewInstanceModal />{/if}
 {#if app.worldPicker}<WorldPicker />{/if}
+{#if app.packPicker}<PackPicker />{/if}
 {#if app.manualFiles}<ManualFiles />{/if}
 {#if app.update && !app.updateDismissed}<UpdateBanner />{/if}
 

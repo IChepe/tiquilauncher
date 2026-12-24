@@ -32,8 +32,19 @@ pub struct LoaderProfile {
     pub libraries: Vec<Library>,
 }
 
-fn meta_base(loader: &str) -> Result<&'static str> {
+/// Fabric oficial empieza en la 1.14; para las anteriores (1.8.9…) está Legacy Fabric, con el mismo formato.
+pub fn is_legacy_fabric(loader: &str, mc: &str) -> bool {
+    loader == "fabric"
+        && mc
+            .strip_prefix("1.")
+            .and_then(|r| r.split('.').next())
+            .and_then(|n| n.parse::<u32>().ok())
+            .is_some_and(|n| n < 14)
+}
+
+fn meta_base(loader: &str, mc: &str) -> Result<&'static str> {
     match loader {
+        "fabric" if is_legacy_fabric(loader, mc) => Ok("https://meta.legacyfabric.net/v2"),
         "fabric" => Ok("https://meta.fabricmc.net/v2"),
         "quilt" => Ok("https://meta.quiltmc.org/v3"),
         other => bail!(tr!("Cargador no soportado: {other}", "Unsupported mod loader: {other}")),
@@ -57,7 +68,7 @@ pub async fn latest_version(loader: &str, mc: &str) -> Result<String> {
         "neoforge" => return neoforge_latest(mc).await,
         _ => {}
     }
-    let url = format!("{}/versions/loader/{mc}", meta_base(loader)?);
+    let url = format!("{}/versions/loader/{mc}", meta_base(loader, mc)?);
     let list: Vec<Value> = fetch_json(&url).await?;
     let pick = list
         .iter()
@@ -84,7 +95,7 @@ pub async fn load_profile(root: &Path, loader: &str, mc: &str, version: &str) ->
         // Se guarda al instalar (ver `ensure_installed`).
         bail!(tr!("{} no está instalado para Minecraft {mc}", "{} isn't installed for Minecraft {mc}", display_name(loader)));
     }
-    let url = format!("{}/versions/loader/{mc}/{version}/profile/json", meta_base(loader)?);
+    let url = format!("{}/versions/loader/{mc}/{version}/profile/json", meta_base(loader, mc)?);
     let bytes = http().get(&url).send().await?.error_for_status()?.bytes().await?;
     let profile: LoaderProfile = serde_json::from_slice(&bytes)
         .with_context(|| tr!("Perfil de {} inválido", "Invalid {} profile", display_name(loader)))?;
@@ -289,6 +300,13 @@ mod tests {
         assert_eq!(neoforge_prefix("1.20.4"), "20.4.");
         assert_eq!(neoforge_prefix("26.3"), "26.3.0.");
         assert_eq!(neoforge_prefix("26.3.1"), "26.3.1.");
+    }
+
+    #[test]
+    fn legacy_fabric() {
+        assert!(is_legacy_fabric("fabric", "1.8.9") && is_legacy_fabric("fabric", "1.13.2"));
+        assert!(!is_legacy_fabric("fabric", "1.14") && !is_legacy_fabric("fabric", "1.21.11") && !is_legacy_fabric("fabric", "26.3"));
+        assert!(!is_legacy_fabric("quilt", "1.8.9"));
     }
 
     #[test]

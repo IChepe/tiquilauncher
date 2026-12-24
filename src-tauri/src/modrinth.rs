@@ -356,21 +356,75 @@ pub fn list_worlds(root: &Path, inst_id: &str) -> Result<Vec<String>> {
 
 // ---------- Modpacks (.mrpack) ----------
 
+/// Cargadores de modpacks que el launcher sabe instalar.
+pub const PACK_LOADERS: [&str; 4] = ["fabric", "quilt", "forge", "neoforge"];
+
+/// Una versión de un modpack, para que el usuario elija cuál instalar.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackVersion {
+    pub id: String,
+    pub name: String,
+    pub number: String,
+    pub game_versions: Vec<String>,
+    pub loaders: Vec<String>,
+    pub date: String,
+}
+
+fn supported_pack(v: &Value) -> bool {
+    v["loaders"]
+        .as_array()
+        .is_some_and(|l| l.iter().any(|x| x.as_str().is_some_and(|x| PACK_LOADERS.contains(&x))))
+}
+
+/// Versiones de un modpack de Modrinth que el launcher puede instalar, de la más nueva a la más vieja.
+pub async fn modpack_versions(project: &str) -> Result<Vec<PackVersion>> {
+    let versions: Vec<Value> = fetch_json(&format!("{API}/project/{project}/version")).await?;
+    Ok(versions
+        .iter()
+        .filter(|v| supported_pack(v))
+        .map(|v| PackVersion {
+            id: v["id"].as_str().unwrap_or_default().to_string(),
+            name: v["name"].as_str().unwrap_or_default().to_string(),
+            number: v["version_number"].as_str().unwrap_or_default().to_string(),
+            game_versions: v["game_versions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|g| g.as_str().map(String::from))
+                .collect(),
+            loaders: v["loaders"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|l| l.as_str())
+                .filter(|l| PACK_LOADERS.contains(l))
+                .map(String::from)
+                .collect(),
+            date: v["date_published"].as_str().unwrap_or_default().to_string(),
+        })
+        .collect())
+}
+
 /// Crea una instancia nueva a partir de un modpack de Modrinth.
-pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str) -> Result<Instance> {
+/// `version`: id de la versión elegida; sin ella se usa la más reciente.
+pub async fn install_modpack(app: &AppHandle, root: &Path, project: &str, version: Option<&str>) -> Result<Instance> {
     let key = format!("install:{project}");
-    download::emit_progress(app, &key, crate::i18n::t("Buscando la última versión", "Looking for the latest version"), 0, 0);
+    download::emit_progress(app, &key, crate::i18n::t("Buscando la versión", "Looking for the version"), 0, 0);
     let proj: Value = fetch_json(&format!("{API}/project/{project}")).await?;
     let versions: Vec<Value> = fetch_json(&format!("{API}/project/{project}/version")).await?;
-    let supported = |v: &&Value| {
-        v["loaders"]
-            .as_array()
-            .is_some_and(|l| l.iter().any(|x| x == "fabric" || x == "quilt" || x == "forge" || x == "neoforge"))
+    let version = match version {
+        Some(id) => versions
+            .iter()
+            .find(|v| v["id"].as_str() == Some(id))
+            .ok_or_else(|| anyhow!(crate::i18n::t("No se encontró esa versión del modpack", "That modpack version wasn't found")))?,
+        None => versions.iter().find(|v| supported_pack(v)).ok_or_else(|| {
+            anyhow!(crate::i18n::t("Este modpack usa un cargador que TiquiLauncher todavía no soporta.", "This modpack uses a mod loader TiquiLauncher doesn't support yet."))
+        })?,
     };
-    let version = versions
-        .iter()
-        .find(supported)
-        .ok_or_else(|| anyhow!(crate::i18n::t("Este modpack usa un cargador que TiquiLauncher todavía no soporta.", "This modpack uses a mod loader TiquiLauncher doesn't support yet.")))?;
+    if !supported_pack(version) {
+        bail!(crate::i18n::t("Este modpack usa un cargador que TiquiLauncher todavía no soporta.", "This modpack uses a mod loader TiquiLauncher doesn't support yet."));
+    }
     let file = primary_file(version)?;
     let url = file["url"].as_str().unwrap_or_default();
 

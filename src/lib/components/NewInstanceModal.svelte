@@ -101,7 +101,11 @@
 
     {#if isClient}
       <p class="note">
-        {t("Minecraft con Fabric y el menú de TiquiClient (Shift derecho): FPS, CPS, Keystrokes, Zoom, Freelook, mira propia y más. La primera vez se descargan Fabric API, Sodium, Lithium, FerriteCore y EntityCulling desde Modrinth.")}
+        {#if version === "1.8.9"}
+          {t("Minecraft 1.8.9 con el menú de TiquiClient (Shift derecho): FPS, CPS, Keystrokes, Zoom, Freelook, mira propia y más. En esta versión no hay FPS Boost: los mods de rendimiento no existen para la 1.8.9.")}
+        {:else}
+          {t("Minecraft con Fabric y el menú de TiquiClient (Shift derecho): FPS, CPS, Keystrokes, Zoom, Freelook, mira propia y más. La primera vez se descargan Fabric API, Sodium, Lithium, FerriteCore y EntityCulling desde Modrinth.")}
+        {/if}
       </p>
     {/if}
 

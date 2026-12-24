@@ -13,12 +13,28 @@ use tauri::AppHandle;
 
 pub const ID: &str = "tiquiclient";
 const MOD_FILE: &str = "tiquiclient.jar";
-const MOD_JARS: &[(&str, &[u8])] = &[("1.20.1", include_bytes!("../mods/tiquiclient-1.20.1.jar"))];
+const MOD_JARS: &[(&str, &[u8])] = &[
+    ("1.21.11", include_bytes!("../mods/tiquiclient-1.21.11.jar")),
+    ("1.20.1", include_bytes!("../mods/tiquiclient-1.20.1.jar")),
+    ("1.16.5", include_bytes!("../mods/tiquiclient-1.16.5.jar")),
+    ("1.8.9", include_bytes!("../mods/tiquiclient-1.8.9.jar")),
+];
 
 /// Fabric API: el mod no arranca sin él. Se reinstala si falta.
-const REQUIRED: &[&str] = &["fabric-api"];
+/// En la 1.8.9 no se usa y tampoco existen los mods de FPS Boost.
+fn required(version: &str) -> &'static [&'static str] {
+    match version {
+        "1.8.9" => &[],
+        _ => &["fabric-api"],
+    }
+}
 /// FPS Boost: se instalan una sola vez (el usuario puede quitarlos después si quiere).
-const PERFORMANCE: &[&str] = &["sodium", "lithium", "ferrite-core", "entityculling"];
+fn performance(version: &str) -> &'static [&'static str] {
+    match version {
+        "1.8.9" => &[],
+        _ => &["sodium", "lithium", "ferrite-core", "entityculling"],
+    }
+}
 /// Marca de que los mods de rendimiento ya se instalaron en esta instancia.
 const SETUP_MARK: &str = ".tiquiclient-setup";
 
@@ -63,13 +79,13 @@ pub async fn sync(app: &AppHandle, root: &Path, inst: &Instance, game_dir: &Path
         .collect();
     let first_time = !game_dir.join(SETUP_MARK).exists();
     let mut todo: Vec<&str> = Vec::new();
-    for slug in REQUIRED {
+    for slug in required(&inst.version) {
         if !has_project(&installed, slug).await {
             todo.push(slug);
         }
     }
     if first_time {
-        for slug in PERFORMANCE {
+        for slug in performance(&inst.version) {
             if !has_project(&installed, slug).await {
                 todo.push(slug);
             }

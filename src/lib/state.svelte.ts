@@ -272,8 +272,22 @@ class AppState {
     return !!instanceId && (this.installedIds[instanceId] ?? []).includes(project);
   }
 
-  async install(project: string, title: string, kind: ContentKind, target: Instance | null, world: string | null = null) {
+  /** Modpack esperando que el usuario elija cargador y versión. */
+  packPicker = $state<{ project: string; title: string } | null>(null);
+
+  async install(
+    project: string,
+    title: string,
+    kind: ContentKind,
+    target: Instance | null,
+    world: string | null = null,
+    version: string | null = null,
+  ) {
     if (this.installing[project]) return;
+    if (kind === "modpack" && !version) {
+      this.packPicker = { project, title };
+      return;
+    }
     if (kind === "datapack" && target && !world) {
       this.worldPicker = { instance: target.id, project, title };
       return;
@@ -285,7 +299,7 @@ class AppState {
     this.installing[project] = true;
     try {
       if (kind === "modpack") {
-        const { instance: inst, manual } = await api.installModpack(project);
+        const { instance: inst, manual } = await api.installModpack(project, version);
         await this.refresh();
         this.selectedId = inst.id;
         if (manual.length) this.manualFiles = { instance: inst.id, name: inst.name, files: manual };

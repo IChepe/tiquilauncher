@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "cr.tiquilauncher.client.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "AbstractClientPlayerMixin",
+    "PlayerRendererMixin",
+    "CameraMixin",
+    "ClientLevelDataMixin",
+    "EntityMixin",
+    "GameRendererMixin",
+    "GuiMixin",
+    "LevelMixin",
+    "LightTextureMixin",
+    "MinecraftMixin",
+    "MinecraftAccessor",
+    "MouseHandlerMixin",
+    "ScreenMixin",
+    "ScreenEffectRendererMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

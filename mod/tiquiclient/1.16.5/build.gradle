@@ -1,0 +1,70 @@
+// TiquiClient para Minecraft 1.16.5. El menú, los módulos y los cosméticos están en ../common; aquí solo va
+// lo que cambia con la versión del juego (paquete mc y mixins).
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+base {
+	archivesName = "tiquiclient-${project.minecraft_version}"
+}
+
+repositories {
+	mavenCentral()
+	// Solo para probar FPS Boost en runClient; el launcher los descarga de Modrinth.
+	exclusiveContent {
+		forRepository { maven { url "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
+}
+
+sourceSets.main {
+	java.srcDir "../common/src/main/java"
+	resources.srcDir "../common/src/main/resources"
+	// -Pdev: autoprueba con capturas de pantalla (no va en el jar que se publica).
+	if (project.hasProperty("dev")) java.srcDirs "src/dev/java", "../common/src/dev/java"
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	modLocalRuntime "maven.modrinth:sodium:mc1.16.5-0.2.0"
+	modLocalRuntime "maven.modrinth:lithium:mc1.16.5-0.6.6"
+	modLocalRuntime "maven.modrinth:ferrite-core:2.1.1-fabric"
+}
+
+processResources {
+	def props = [version: project.version, minecraft: project.minecraft_version]
+	inputs.properties props
+	inputs.property "dev", project.hasProperty("dev")
+	filesMatching("fabric.mod.json") {
+		expand props
+		if (project.hasProperty("dev")) filter { it.replace('"client": ["', '"client": ["cr.tiquilauncher.client.dev.Dev", "') }
+	}
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(17)
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 8
+	it.options.encoding = "UTF-8"
+}
+
+jar {
+	from("../LICENSE") {
+		rename { "LICENSE_tiquiclient" }
+	}
+}
+
+// Autoprueba: gradlew runClient -Pdev [-Papi=http://127.0.0.1:PUERTO]
+if (project.hasProperty("dev")) {
+	loom.runs.client {
+		if (project.hasProperty("api")) vmArg "-Dtiquicapes.api=${project.property("api")}"
+		programArgs "--width", "1280", "--height", "720"
+	}
+}

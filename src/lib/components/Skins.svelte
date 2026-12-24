@@ -3,12 +3,12 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { app } from "$lib/state.svelte";
-  import { api, type LibrarySkin, type SkinProfile, type TiquiCape, type TiquiWing } from "$lib/api";
+  import { api, type LibrarySkin, type SkinProfile, type TiquiCape, type TiquiHat, type TiquiWing } from "$lib/api";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import SkinThumb from "./SkinThumb.svelte";
   import SkinViewer from "./SkinViewer.svelte";
-  import { t } from "$lib/i18n.svelte";
+  import { i18n, t } from "$lib/i18n.svelte";
 
   let profile = $state<SkinProfile | null>(null);
   let library = $state<LibrarySkin[]>([]);
@@ -108,6 +108,43 @@
     }
   }
 
+  // Sombreros de TiquiLauncher (los dibuja TiquiClient)
+  let tiquiHats = $state<TiquiHat[]>([]);
+  let myHat = $state<string | null>(null);
+  let hatsError = $state<string | null>(null);
+  let hatSaving = $state(false);
+  let previewHat = $state<string | null>(null);
+  let hatVersions = $state<string[]>([]);
+  const previewingHat = $derived(tiquiHats.find((h) => h.id === previewHat) ?? null);
+  const hatName = (h: TiquiHat) => (i18n.lang === "en" && h.nameEn ? h.nameEn : h.name);
+  const hatCollections = $derived.by(() => {
+    const groups = new Map<string, TiquiHat[]>();
+    for (const h of tiquiHats) groups.set(h.collection, [...(groups.get(h.collection) ?? []), h]);
+    return [...groups];
+  });
+
+  async function loadHats() {
+    hatsError = null;
+    try {
+      [tiquiHats, myHat, hatVersions] = await Promise.all([api.hatsCatalog(), api.hatsCurrent(), api.tiquiclientVersions()]);
+    } catch (e) {
+      hatsError = String(e);
+    }
+  }
+
+  async function chooseHat(id: string | null) {
+    hatSaving = true;
+    try {
+      myHat = await api.hatsSet(id);
+      previewHat = null;
+      app.notify("ok", id ? t("¡Sombrero puesto! Los jugadores con TiquiClient lo verán.") : t("Sombrero quitado."));
+    } catch (e) {
+      app.notify("error", String(e));
+    } finally {
+      hatSaving = false;
+    }
+  }
+
   async function chooseCape(id: string | null) {
     capeSaving = true;
     try {
@@ -138,6 +175,7 @@
       load();
       loadCapes();
       loadWings();
+      loadHats();
     }
     else loading = false;
   });
@@ -260,7 +298,7 @@
   <section class="skins">
     <div class="stage card">
       <div class="glow" aria-hidden="true"></div>
-      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={shownCape?.dataUrl ?? activeCape?.dataUrl ?? null} {capeAnim} wings={shownWings} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
+      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={shownCape?.dataUrl ?? activeCape?.dataUrl ?? null} {capeAnim} wings={shownWings} hat={previewHat ?? myHat} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
       <div class="nameplate">
         <strong>{profile.name}</strong>
         <small>{profile.skin?.variant === "slim" ? t("Modelo delgado (Alex)") : t("Modelo clásico (Steve)")}</small>
@@ -312,6 +350,59 @@
               </button>
             {/each}
           </div>
+        {/if}
+      </div>
+
+      <div class="card block hats">
+        <h2>{t("Sombreros")} <span class="new xmas">{t("Navidad Update")}</span></h2>
+        <p class="muted">
+          {t("50 sombreros navideños en 3D: se mueven, brillan y parpadean. Los ven los jugadores que usan TiquiClient")}
+          {#if hatVersions.length}({hatVersions.join(", ")}){/if}. {t("Gratis para todos.")}
+        </p>
+        {#if hatsError}
+          <div class="row">
+            <span class="muted">{t("No se pudieron cargar los sombreros.")}</span>
+            <button class="btn" onclick={loadHats}><Icon name="refresh" size={16} /> {t("Reintentar")}</button>
+          </div>
+        {:else if !tiquiHats.length}
+          <div class="row"><span class="spinner"></span></div>
+        {:else}
+          {#if previewingHat}
+            <div class="preview-bar">
+              <div>
+                <strong>{hatName(previewingHat)}</strong>
+                <small>{t(previewingHat.collection)}</small>
+              </div>
+              <button class="btn" disabled={hatSaving} onclick={() => (previewHat = null)}>{t("Cancelar")}</button>
+              <button class="btn primary" disabled={hatSaving} onclick={() => chooseHat(previewingHat.id)}>
+                {#if hatSaving}<span class="spinner"></span>{:else}<Icon name="check" size={16} />{/if} {t("Ponérmelo")}
+              </button>
+            </div>
+          {/if}
+          <div class="capes">
+            <button class="cape" class:on={!myHat} disabled={hatSaving} onclick={() => { previewHat = null; if (myHat) chooseHat(null); }}>
+              <div class="cape-img none"><Icon name="x" size={18} /></div>
+              <span>{t("Ninguno")}</span>
+            </button>
+          </div>
+          {#each hatCollections as [name, list] (name)}
+            <h3 class="collection">{t(name)} <small>{list.length}</small></h3>
+            <div class="capes">
+              {#each list as h (h.id)}
+                <button
+                  class="cape hat"
+                  class:on={myHat === h.id}
+                  class:viewing={previewHat === h.id}
+                  title={hatName(h)}
+                  disabled={hatSaving}
+                  onclick={() => (previewHat = h.id === myHat ? null : h.id)}
+                >
+                  <img src={h.dataUrl} alt="" width="96" height="96" />
+                  <span>{hatName(h)}</span>
+                </button>
+              {/each}
+            </div>
+          {/each}
         {/if}
       </div>
 
@@ -497,7 +588,9 @@
     align-items: start;
   }
   .stage {
-    position: relative;
+    /* Se queda a la vista mientras se recorren los catálogos. */
+    position: sticky;
+    top: 0;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -675,6 +768,13 @@
   }
   .wing-img i:first-child {
     transform: scaleX(-1);
+  }
+  .cape.hat {
+    width: 112px;
+  }
+  .new.xmas {
+    color: #fff;
+    background: linear-gradient(90deg, #c8202b, #1f7a3c);
   }
   .new {
     margin-left: 6px;

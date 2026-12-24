@@ -322,6 +322,105 @@ pub async fn set_wings(state: &auth::AuthState, root: &Path, wings: Option<Strin
     Ok(v["wings"].as_str().map(str::to_string))
 }
 
+// ---------- Sombreros ----------
+// Los dibuja TiquiClient; el modelo y la textura salen de cloudflare/capes/scripts/sombreros.
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Hat {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub name_en: String,
+    #[serde(default)]
+    pub collection: String,
+    /// Actualización en la que salió ("navidad").
+    #[serde(default)]
+    pub update: String,
+    /// Cambia si se rediseña.
+    #[serde(default)]
+    pub rev: String,
+    /// Miniatura como data URL.
+    #[serde(default)]
+    pub data_url: String,
+}
+
+/// Modelo y textura de un sombrero, para la vista 3D.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HatModel {
+    pub model: Value,
+    pub texture: String,
+}
+
+/// Mensaje que se firma para cambiar el sombrero (debe coincidir con cloudflare/capes/src/index.js).
+fn hat_message(uuid: &str, ts: i64, hat: Option<&str>) -> String {
+    format!("tiquihat:{uuid}:{ts}:{}", hat.unwrap_or(""))
+}
+
+/// Catálogo de sombreros con sus miniaturas.
+pub async fn hat_catalog() -> Result<Vec<Hat>> {
+    static C: OnceLock<Mutex<Option<Vec<Hat>>>> = OnceLock::new();
+    let mut guard = C.get_or_init(|| Mutex::new(None)).lock().await;
+    if let Some(c) = guard.as_ref() {
+        return Ok(c.clone());
+    }
+    let list: Vec<Hat> = http()
+        .get(url("/v1/hats"))
+        .send()
+        .await?
+        .error_for_status()
+        .context(crate::i18n::t("No se pudo cargar el catálogo de sombreros", "Couldn't load the hats catalog"))?
+        .json()
+        .await?;
+    use futures::stream::{self, StreamExt, TryStreamExt};
+    let out: Vec<Hat> = stream::iter(list.into_iter().filter(|h| valid_id(&h.id)))
+        .map(|mut h| async move {
+            let bytes = http().get(url(&format!("/v1/hats/{}.mini.png", h.id))).send().await?.error_for_status()?.bytes().await?;
+            h.data_url = crate::skins::data_url(&bytes);
+            anyhow::Ok(h)
+        })
+        .buffered(12)
+        .try_collect()
+        .await
+        .context(crate::i18n::t("No se pudieron cargar las imágenes de los sombreros", "Couldn't load the hat images"))?;
+    *guard = Some(out.clone());
+    Ok(out)
+}
+
+/// Modelo 3D de un sombrero del catálogo.
+pub async fn hat_model(id: &str) -> Result<HatModel> {
+    static C: OnceLock<Mutex<std::collections::HashMap<String, HatModel>>> = OnceLock::new();
+    if !valid_id(id) {
+        bail!(crate::i18n::t("Sombrero inválido", "Invalid hat"));
+    }
+    let mut cache = C.get_or_init(Default::default).lock().await;
+    if let Some(m) = cache.get(id) {
+        return Ok(m.clone());
+    }
+    let model: Value = http().get(url(&format!("/v1/hats/{id}.json"))).send().await?.error_for_status()?.json().await?;
+    let png = http().get(url(&format!("/v1/hats/{id}.png"))).send().await?.error_for_status()?.bytes().await?;
+    let out = HatModel { model, texture: crate::skins::data_url(&png) };
+    cache.insert(id.to_string(), out.clone());
+    Ok(out)
+}
+
+/// Sombrero que tiene puesto la cuenta (o None).
+pub async fn current_hat(uuid: &str) -> Result<Option<String>> {
+    let uuid = uuid.replace('-', "");
+    let v: Value = http().get(url(&format!("/v1/players/{uuid}"))).send().await?.error_for_status()?.json().await?;
+    Ok(v["hat"]["id"].as_str().filter(|c| valid_id(c)).map(str::to_string))
+}
+
+/// Cambia el sombrero de la cuenta con sesión iniciada (None = quitarlo).
+pub async fn set_hat(state: &auth::AuthState, root: &Path, hat: Option<String>) -> Result<Option<String>> {
+    if hat.as_deref().is_some_and(|h| !valid_id(h)) {
+        bail!(crate::i18n::t("Sombrero inválido", "Invalid hat"));
+    }
+    let v = signed_put(state, root, "hat", hat.as_deref(), hat_message).await?;
+    Ok(v["hat"].as_str().map(str::to_string))
+}
+
 /// Jar del mod para esta versión de Minecraft (26.3 sirve para 26.3.x).
 fn jar_for(version: &str) -> Option<&'static [u8]> {
     MOD_JARS
@@ -379,6 +478,7 @@ mod tests {
         assert!(vk.verify(msg.as_bytes(), &rsa::pkcs1v15::Signature::try_from(sig.to_vec().as_slice()).unwrap()).is_ok());
         assert_eq!(message("abc", 1, None), "tiquicapes:abc:1:");
         assert_eq!(wings_message("abc", 1, Some("fuego")), "tiquiwings:abc:1:fuego");
+        assert_eq!(hat_message("abc", 1, Some("arbol")), "tiquihat:abc:1:arbol");
     }
 
     #[test]

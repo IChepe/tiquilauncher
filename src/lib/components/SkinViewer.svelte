@@ -7,7 +7,8 @@
   import { onMount } from "svelte";
   import { SkinViewer, WalkingAnimation } from "skinview3d";
   import { t } from "$lib/i18n.svelte";
-  import type { TiquiWing } from "$lib/api";
+  import { api, type TiquiWing } from "$lib/api";
+  import { HatModel } from "$lib/hats3d";
   import { WingsModel } from "$lib/wings3d";
 
   let {
@@ -15,6 +16,7 @@
     cape = null,
     capeAnim = null,
     wings = null,
+    hat = null,
     model = "classic",
     width = 300,
     height = 420,
@@ -24,6 +26,8 @@
     capeAnim?: CapeAnimation | null;
     /** Alas de TiquiLauncher (se ven junto con la capa). */
     wings?: TiquiWing | null;
+    /** Id del sombrero de TiquiLauncher. */
+    hat?: string | null;
     model?: "classic" | "slim";
     width?: number;
     height?: number;
@@ -116,6 +120,38 @@
     return () => {
       stop = true;
       cancelAnimationFrame(raf);
+      if (model) {
+        model.removeFromParent();
+        model.dispose();
+      }
+    };
+  });
+
+  $effect(() => {
+    const v = viewer;
+    const id = hat;
+    if (!v || !id) return;
+    // Más lejos y más abajo: que quepa el sombrero más alto.
+    v.zoom = 0.64;
+    v.playerObject.position.y = -5;
+    let model: HatModel | null = null;
+    let raf = 0;
+    let stop = false;
+    api.hatsModel(id).then(HatModel.load).then((m) => {
+      if (stop) return m.dispose();
+      model = m;
+      v.playerObject.skin.head.add(m);
+      const tick = () => {
+        m.update();
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    }, () => {});
+    return () => {
+      stop = true;
+      cancelAnimationFrame(raf);
+      v.zoom = 0.85;
+      v.playerObject.position.y = 0;
       if (model) {
         model.removeFromParent();
         model.dispose();

@@ -327,26 +327,106 @@ pub async fn install(
     Ok(done)
 }
 
+/// Todos los archivos de un proyecto para un cargador. CurseForge los entrega de 50 en 50:
+/// la primera página dice cuántos hay y las demás se piden a la vez.
+async fn loader_files(id: u64, loader_type: &str) -> Result<Vec<Value>> {
+    const PAGE: u64 = 50;
+    const MAX: u64 = 1000;
+    let page = |index: u64| async move {
+        get(
+            &format!("/mods/{id}/files"),
+            &[("pageSize", PAGE.to_string()), ("index", index.to_string()), ("modLoaderType", loader_type.to_string())],
+        )
+        .await
+    };
+    let first = page(0).await?;
+    let total = first["pagination"]["totalCount"].as_u64().unwrap_or(0).min(MAX);
+    let rest = futures::future::try_join_all((1..total.div_ceil(PAGE)).map(|n| page(n * PAGE))).await?;
+    Ok(std::iter::once(first)
+        .chain(rest)
+        .flat_map(|p| p["data"].as_array().cloned().unwrap_or_default())
+        .collect())
+}
+
+/// Archivos (versiones) de un modpack para Forge, Fabric, Quilt y NeoForge, del más nuevo al más viejo.
+/// Junto a cada archivo van sus cargadores: se sacan de la búsqueda por cargador, porque
+/// algunos archivos no traen el cargador en sus etiquetas.
+async fn pack_files(id: u64) -> Result<Vec<(Value, Vec<&'static str>)>> {
+    let mut list: Vec<(Value, Vec<&'static str>)> = Vec::new();
+    let mut index: HashMap<u64, usize> = HashMap::new();
+    for (lt, name) in [("1", "forge"), ("4", "fabric"), ("5", "quilt"), ("6", "neoforge")] {
+        for f in loader_files(id, lt).await? {
+            let fid = f["id"].as_u64().unwrap_or(0);
+            match index.get(&fid) {
+                Some(&i) => list[i].1.push(name),
+                None => {
+                    index.insert(fid, list.len());
+                    list.push((f, vec![name]));
+                }
+            }
+        }
+    }
+    list.sort_by(|a, b| b.0["fileDate"].as_str().cmp(&a.0["fileDate"].as_str()));
+    Ok(list)
+}
+
+/// Versiones de un modpack de CurseForge, con el mismo formato que Modrinth.
+pub async fn modpack_versions(project: &str) -> Result<Vec<modrinth::PackVersion>> {
+    let id = parse_id(project)?;
+    Ok(pack_files(id)
+        .await?
+        .iter()
+        .map(|(f, loaders)| {
+            let tags: Vec<&str> = f["gameVersions"].as_array().into_iter().flatten().filter_map(|g| g.as_str()).collect();
+            let name = f["displayName"].as_str().or(f["fileName"].as_str()).unwrap_or_default().to_string();
+            modrinth::PackVersion {
+                id: f["id"].as_u64().unwrap_or(0).to_string(),
+                number: name.clone(),
+                name,
+                game_versions: tags
+                    .iter()
+                    .filter(|g| g.chars().next().is_some_and(|c| c.is_ascii_digit()) && g.contains('.'))
+                    .map(|g| g.to_string())
+                    .collect(),
+                loaders: loaders.iter().map(|l| l.to_string()).collect(),
+                date: f["fileDate"].as_str().unwrap_or_default().to_string(),
+            }
+        })
+        .collect())
+}
+
 /// Crea una instancia nueva a partir de un modpack de CurseForge.
+/// `version`: id del archivo elegido; sin él se usa el más reciente.
 /// Devuelve también los archivos que el autor no deja descargar automáticamente.
 pub async fn install_modpack(
     app: &AppHandle,
     root: &std::path::Path,
     project: &str,
+    version: Option<&str>,
 ) -> Result<(Instance, Vec<ManualFile>)> {
     let id = parse_id(project)?;
     let key_name = format!("install:{project}");
-    download::emit_progress(app, &key_name, crate::i18n::t("Buscando la última versión", "Looking for the latest version"), 0, 0);
+    download::emit_progress(app, &key_name, crate::i18n::t("Buscando la versión", "Looking for the version"), 0, 0);
 
     let m = get(&format!("/mods/{id}"), &[]).await?["data"].clone();
-    // Algunos modpacks tienen versiones para varios cargadores: se toma la más reciente.
-    let mut list: Vec<Value> = Vec::new();
-    for lt in ["1", "4", "5", "6"] {
-        let files = get(&format!("/mods/{id}/files"), &[("pageSize", "20".into()), ("modLoaderType", lt.into())]).await?;
-        list.extend(files["data"].as_array().cloned().unwrap_or_default());
-    }
-    list.sort_by(|a, b| b["fileDate"].as_str().cmp(&a["fileDate"].as_str()));
-    let pack = list.into_iter().next().ok_or_else(|| anyhow!(crate::i18n::t("El modpack no tiene archivos", "The modpack has no files")))?;
+    let pack = match version {
+        Some(fid) => {
+            let fid: u64 = fid.parse().map_err(|_| anyhow!(crate::i18n::t("Id de CurseForge inválido", "Invalid CurseForge id")))?;
+            let files = post("/mods/files", json!({ "fileIds": [fid] })).await?;
+            let f = files["data"].as_array().and_then(|a| a.first()).cloned();
+            match f {
+                Some(f) if f["modId"].as_u64() == Some(id) => f,
+                _ => bail!(crate::i18n::t("No se encontró esa versión del modpack", "That modpack version wasn't found")),
+            }
+        }
+        // Algunos modpacks tienen versiones para varios cargadores: se toma la más reciente.
+        None => pack_files(id)
+            .await?
+            .into_iter()
+            .next()
+            .map(|(f, _)| f)
+            .ok_or_else(|| anyhow!(crate::i18n::t("El modpack no tiene archivos", "The modpack has no files")))?,
+    };
     let url = pack["downloadUrl"].as_str().ok_or_else(|| {
         anyhow!(tr!("El autor de este modpack no permite descargarlo desde launchers. Búscalo en {}", "This modpack's author doesn't allow launcher downloads. Find it at {}", website(&m)))
     })?;

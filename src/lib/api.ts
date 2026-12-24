@@ -66,6 +66,29 @@ export type TiquiCape = {
   /** Textura completa (primer fotograma). */
   dataUrl: string;
 };
+/** Sombrero de TiquiLauncher (lo dibuja TiquiClient). */
+export type TiquiHat = {
+  id: string;
+  name: string;
+  nameEn: string;
+  collection: string;
+  /** Actualización en la que salió ("navidad"). */
+  update: string;
+  rev: string;
+  /** Miniatura. */
+  dataUrl: string;
+};
+/** Caras del sombrero que brillan o se mueven juntas (ver cloudflare/capes/scripts/sombreros/motor.mjs). */
+export type HatPart = {
+  glow: boolean;
+  anim?: { t: "spin" | "swing" | "bob"; axis: "x" | "y" | "z"; p: [number, number, number]; ms: number; amp: number; phase: number };
+  /** Por vértice: x, y, z (centésimas de pixel) y u, v (pixels de la textura). Cada 4 vértices, una cara. */
+  q: number[];
+};
+export type HatModelData = {
+  model: { id: string; w: number; h: number; frames: number; frameMs: number; parts: HatPart[] };
+  texture: string;
+};
 /** Alas de TiquiLauncher (van aparte de la capa). */
 export type TiquiWing = {
   id: string;
@@ -100,6 +123,14 @@ export type ContentKind = "mod" | "modpack" | "resourcepack" | "shader" | "datap
 export type Source = "modrinth" | "curseforge";
 export type ManualFile = { name: string; url: string };
 export type ModpackResult = { instance: Instance; manual: ManualFile[] };
+export type PackVersion = {
+  id: string;
+  name: string;
+  number: string;
+  gameVersions: string[];
+  loaders: string[];
+  date: string;
+};
 export type ProjectHit = {
   project_id: string;
   slug: string;
@@ -155,6 +186,10 @@ export const api = {
   wingsCatalog: () => invoke<TiquiWing[]>("wings_catalog"),
   wingsCurrent: () => invoke<string | null>("wings_current"),
   wingsSet: (wings: string | null) => invoke<string | null>("wings_set", { wings }),
+  hatsCatalog: () => invoke<TiquiHat[]>("hats_catalog"),
+  hatsModel: (id: string) => invoke<HatModelData>("hats_model", { id }),
+  hatsCurrent: () => invoke<string | null>("hats_current"),
+  hatsSet: (hat: string | null) => invoke<string | null>("hats_set", { hat }),
   capesVersions: () => invoke<string[]>("capes_versions"),
   tiquiclientVersions: () => invoke<string[]>("tiquiclient_versions"),
   namemcOpen: () => invoke<void>("namemc_open"),
@@ -178,7 +213,9 @@ export const api = {
   ) => invoke<SearchResult>("mr_search", { source, query, kind, gameVersion, loader, index, offset }),
   install: (instance: string, project: string, kind: ContentKind, world: string | null) =>
     invoke<string[]>("mr_install", { instance, project, kind, world }),
-  installModpack: (project: string) => invoke<ModpackResult>("mr_install_modpack", { project }),
+  modpackVersions: (project: string) => invoke<PackVersion[]>("mr_modpack_versions", { project }),
+  installModpack: (project: string, version: string | null = null) =>
+    invoke<ModpackResult>("mr_install_modpack", { project, version }),
   importModpack: (path: string) => invoke<ModpackResult>("import_modpack", { path }),
   exportModpack: (instance: string, format: "modrinth" | "curseforge", path: string) =>
     invoke<void>("export_modpack", { instance, format, path }),

@@ -4,6 +4,8 @@
 //   <id>.hd.png (textura completa) y <id>.anim.png (fotogramas de las animadas).
 // - Las alas igual: /v1/wings/<id>.png (un ala; fotogramas uno debajo del otro) y el catálogo
 //   en /v1/wings. Capa y alas son independientes: se pueden usar las dos juntas.
+// - Los sombreros igual: /v1/hats/<id>.json (modelo), <id>.png (textura), <id>.mini.png (miniatura)
+//   y el catálogo en /v1/hats.
 // - Cualquiera puede preguntar qué capa usa un jugador: GET /v1/players/<uuid>
 // - Para cambiar TU capa hay que demostrar que eres dueño de la cuenta, con el certificado de
 //   jugador que Mojang le da a cada cuenta (el mismo que Minecraft usa para firmar el chat):
@@ -17,6 +19,7 @@
 
 import { CAPES } from "./capes.js";
 import { WINGS } from "./wings.js";
+import { HATS } from "./hats.js";
 import { MOJANG_KEYS } from "./mojang-keys.js";
 
 const MAX_SKEW = 300; // segundos de diferencia de reloj aceptados
@@ -80,6 +83,9 @@ export async function signedByMojang(uuidHex, expiresMs, spki, signature, keys =
 export const message = (uuid, ts, cape) => `tiquicapes:${uuid}:${ts}:${cape ?? ""}`;
 /** Mensaje que firma el launcher para cambiar las alas. */
 export const wingsMessage = (uuid, ts, wings) => `tiquiwings:${uuid}:${ts}:${wings ?? ""}`;
+
+/** Mensaje que firma el launcher para cambiar el sombrero. */
+export const hatMessage = (uuid, ts, hat) => `tiquihat:${uuid}:${ts}:${hat ?? ""}`;
 
 /** Lo que el mod necesita para dibujar unas alas. */
 const wingInfo = (w) => ({
@@ -160,14 +166,20 @@ export default {
       return json(WINGS, 200, { "Cache-Control": "public, max-age=300" });
     }
 
-    // Capa (y alas) de un jugador
+    // Catálogo de sombreros
+    if (request.method === "GET" && path === "/v1/hats") {
+      return json(HATS, 200, { "Cache-Control": "public, max-age=300" });
+    }
+
+    // Capa, alas y sombrero de un jugador
     const m = path.match(/^\/v1\/players\/([0-9a-fA-F-]{32,36})$/);
     if (request.method === "GET" && m) {
       const uuid = normUuid(m[1]);
       if (!uuid) return json({ error: "UUID inválido" }, 400);
-      const [row, wrow] = await env.DB.batch([
+      const [row, wrow, hrow] = await env.DB.batch([
         env.DB.prepare("SELECT cape FROM capes WHERE uuid = ?").bind(uuid),
         env.DB.prepare("SELECT wings FROM wings WHERE uuid = ?").bind(uuid),
+        env.DB.prepare("SELECT hat FROM hats WHERE uuid = ?").bind(uuid),
       ]).then((rs) => rs.map((r) => r.results?.[0] ?? null));
       const info = row && CAPES.find((c) => c.id === row.cape);
       // scale/frames/frameMs: cómo cargar <id>.hd.png y <id>.anim.png (mod 1.1+; el 1.0 solo lee "cape").
@@ -177,6 +189,9 @@ export default {
       // Alas (mod 1.3+): todo lo que el mod necesita para dibujarlas, sin pedir el catálogo.
       const wing = wrow && WINGS.find((w) => w.id === wrow.wings);
       body.wings = wing ? wingInfo(wing) : null;
+      // Sombrero (TiquiClient 1.1+): el modelo está en /v1/hats/<id>.json; rev cambia si se rediseña.
+      const hat = hrow && HATS.find((h) => h.id === hrow.hat);
+      body.hat = hat ? { id: hat.id, rev: hat.rev } : null;
       return json(body, 200, { "Cache-Control": "public, max-age=60" });
     }
 
@@ -214,6 +229,23 @@ export default {
           .run();
       }
       return json({ uuid, wings });
+    }
+
+    // Cambiar mi sombrero: igual, con { hat }
+    if (request.method === "PUT" && path === "/v1/me/hat") {
+      const v = await verifySigned(request, "hat", (id) => HATS.some((h) => h.id === id), "Ese sombrero no existe", hatMessage);
+      if (v instanceof Response) return v;
+      const { uuid, value: hat, now } = v;
+      if (hat === null) {
+        await env.DB.prepare("DELETE FROM hats WHERE uuid = ?").bind(uuid).run();
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO hats (uuid, hat, updated) VALUES (?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET hat = excluded.hat, updated = excluded.updated",
+        )
+          .bind(uuid, hat, now)
+          .run();
+      }
+      return json({ uuid, hat });
     }
 
     return json({ error: "No encontrado" }, 404);

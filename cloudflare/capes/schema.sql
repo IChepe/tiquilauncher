@@ -11,3 +11,10 @@ CREATE TABLE IF NOT EXISTS wings (
   wings TEXT NOT NULL,
   updated INTEGER NOT NULL
 );
+
+-- Sombrero de TiquiLauncher elegido por cada jugador (independiente de la capa y las alas).
+CREATE TABLE IF NOT EXISTS hats (
+  uuid TEXT PRIMARY KEY,
+  hat TEXT NOT NULL,
+  updated INTEGER NOT NULL
+);

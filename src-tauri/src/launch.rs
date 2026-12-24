@@ -220,7 +220,8 @@ pub async fn prepare(
     let ver_dir = root.join("versions").join(&v.id);
     let lib_dir = root.join("libraries");
     let assets_dir = root.join("assets");
-    let natives_dir = ver_dir.join("natives");
+    // Legacy Fabric trae su propio LWJGL 2: sus natives no se mezclan con los de vanilla.
+    let natives_dir = ver_dir.join(if loader::is_legacy_fabric(&inst.loader, &inst.version) { "natives-legacyfabric" } else { "natives" });
     let game_dir = instances::instance_dir(root, id)?;
     tokio::fs::create_dir_all(&game_dir).await?;
     // Capas de TiquiLauncher: pone o quita el mod TiquiCapes según el ajuste y la versión.
@@ -276,7 +277,8 @@ pub async fn prepare(
                 classpath.push(p);
             }
             // Librerías estilo Maven (las que añaden Fabric/Quilt).
-            None if lib.downloads.is_none() => {
+            // Las que solo traen natives (lwjgl-platform) no tienen jar principal.
+            None if lib.downloads.is_none() && lib.natives.is_none() => {
                 if let Some(rel) = maven_path(&lib.name) {
                     let base = lib.url.as_deref().unwrap_or(LIBRARIES_URL).trim_end_matches('/');
                     let p = lib_dir.join(&rel);
@@ -313,6 +315,11 @@ pub async fn prepare(
                     sha1: art.sha1.clone(),
                     size: art.size,
                 });
+                native_jars.push(p);
+            } else if let (None, Some(url), Some(rel)) = (lib.downloads.as_ref(), lib.url.as_deref(), maven_path(&format!("{}:{classifier}", lib.name))) {
+                // Estilo Maven (Legacy Fabric): el clasificador se arma con el nombre.
+                let p = lib_dir.join(&rel);
+                tasks.push(DlTask { url: format!("{}/{rel}", url.trim_end_matches('/')), path: p.clone(), sha1: None, size: None });
                 native_jars.push(p);
             }
         }

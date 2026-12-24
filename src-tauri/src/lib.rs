@@ -336,6 +336,27 @@ async fn wings_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, wings:
 }
 
 #[tauri::command]
+async fn hats_catalog() -> CmdResult<Vec<capes::Hat>> {
+    capes::hat_catalog().await.map_err(err)
+}
+
+#[tauri::command]
+async fn hats_model(id: String) -> CmdResult<capes::HatModel> {
+    capes::hat_model(&id).await.map_err(err)
+}
+
+#[tauri::command]
+async fn hats_current(app: AppHandle) -> CmdResult<Option<String>> {
+    let Some(acc) = auth::saved_account(&root(&app)?) else { return Ok(None) };
+    capes::current_hat(&acc.uuid).await.map_err(err)
+}
+
+#[tauri::command]
+async fn hats_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, hat: Option<String>) -> CmdResult<Option<String>> {
+    capes::set_hat(&auth_state, &root(&app)?, hat).await.map_err(err)
+}
+
+#[tauri::command]
 fn capes_versions() -> Vec<String> {
     capes::supported_versions()
 }
@@ -443,13 +464,23 @@ struct ModpackResult {
 }
 
 #[tauri::command]
-async fn mr_install_modpack(app: AppHandle, project: String) -> CmdResult<ModpackResult> {
+async fn mr_modpack_versions(project: String) -> CmdResult<Vec<modrinth::PackVersion>> {
+    if project.starts_with(curseforge::PREFIX) {
+        curseforge::modpack_versions(&project).await
+    } else {
+        modrinth::modpack_versions(&project).await
+    }
+    .map_err(err)
+}
+
+#[tauri::command]
+async fn mr_install_modpack(app: AppHandle, project: String, version: Option<String>) -> CmdResult<ModpackResult> {
     let root = root(&app)?;
     if project.starts_with(curseforge::PREFIX) {
-        let (instance, manual) = curseforge::install_modpack(&app, &root, &project).await.map_err(err)?;
+        let (instance, manual) = curseforge::install_modpack(&app, &root, &project, version.as_deref()).await.map_err(err)?;
         Ok(ModpackResult { instance, manual })
     } else {
-        let instance = modrinth::install_modpack(&app, &root, &project).await.map_err(err)?;
+        let instance = modrinth::install_modpack(&app, &root, &project, version.as_deref()).await.map_err(err)?;
         Ok(ModpackResult { instance, manual: vec![] })
     }
 }
@@ -540,6 +571,10 @@ pub fn run() {
             wings_catalog,
             wings_current,
             wings_set,
+            hats_catalog,
+            hats_model,
+            hats_current,
+            hats_set,
             capes_versions,
             tiquiclient_versions,
             namemc_preview,
@@ -549,6 +584,7 @@ pub fn run() {
             skin_library_delete,
             mr_search,
             mr_install,
+            mr_modpack_versions,
             mr_install_modpack,
             import_modpack,
             export_modpack,
