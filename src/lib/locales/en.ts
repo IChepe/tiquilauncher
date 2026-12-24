@@ -87,8 +87,8 @@ const en: Record<string, string> = {
   "Animaciones": "Animations",
   "Animaciones del banner": "Banner animations",
   "La rana parpadea y mira a los lados, la lava baja, el sol se esconde y la bandera ondea. Apágalas para ahorrar recursos.": "The frog blinks and looks around, the lava flows, the sun sets and the flag waves. Turn them off to save resources.",
-  "Capas de TiquiLauncher en el juego": "TiquiLauncher capes in game",
-  "Instala el mod TiquiCapes en tus instancias con mods (Fabric, Quilt, NeoForge y Forge) para ver las capas de los jugadores que usan TiquiLauncher.": "Installs the TiquiCapes mod in your modded instances (Fabric, Quilt, NeoForge and Forge) so you can see the capes of players who use TiquiLauncher.",
+  "Cosméticos de TiquiLauncher en el juego": "TiquiLauncher cosmetics in game",
+  "Instala el mod TiquiCapes en tus instancias con mods (Fabric, Quilt, NeoForge y Forge) para ver las capas, alas y sombreros de los jugadores que usan TiquiLauncher. Las instancias de TiquiClient ya los traen.": "Installs the TiquiCapes mod in your modded instances (Fabric, Quilt, NeoForge and Forge) so you can see the capes, wings and hats of players who use TiquiLauncher. TiquiClient instances already include them.",
   "Capas de TiquiLauncher": "TiquiLauncher capes",
   "Cuenta": "Account",
   "Cuenta de Microsoft · Minecraft: Java Edition": "Microsoft account · Minecraft: Java Edition",
@@ -384,13 +384,13 @@ const en: Record<string, string> = {
   // ---------- Sombreros ----------
   "Sombreros": "Hats",
   "Navidad Update": "Christmas Update",
-  "50 sombreros navideños en 3D: se mueven, brillan y parpadean. Los ven los jugadores que usan TiquiClient":
-    "50 Christmas hats in 3D: they move, glow and blink. Players using TiquiClient can see them",
+  "50 sombreros navideños en 3D: se mueven, brillan y parpadean. Los ven los jugadores que usan TiquiLauncher, con TiquiClient o con Fabric, Quilt, Forge y NeoForge":
+    "50 Christmas hats in 3D: they move, glow and blink. Players using TiquiLauncher can see them, with TiquiClient or with Fabric, Quilt, Forge and NeoForge",
   "Gratis para todos.": "Free for everyone.",
   "No se pudieron cargar los sombreros.": "Couldn't load the hats.",
   "Ponérmelo": "Wear it",
   "Ninguno": "None",
-  "¡Sombrero puesto! Los jugadores con TiquiClient lo verán.": "Hat on! Players using TiquiClient will see it.",
+  "¡Sombrero puesto! Lo verán los jugadores que usan TiquiLauncher.": "Hat on! Players using TiquiLauncher will see it.",
   "Sombrero quitado.": "Hat removed.",
   "Gorros de Santa": "Santa hats",
   "Renos": "Reindeer",

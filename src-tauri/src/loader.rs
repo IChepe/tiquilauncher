@@ -70,12 +70,19 @@ pub async fn latest_version(loader: &str, mc: &str) -> Result<String> {
     }
     let url = format!("{}/versions/loader/{mc}", meta_base(loader, mc)?);
     let list: Vec<Value> = fetch_json(&url).await?;
+    if loader == "quilt" {
+        // Quilt manda la lista sin ordenar y a veces le falta el perfil de la más nueva:
+        // se toma la estable más nueva que sí lo tenga.
+        for v in stable_versions(&list).into_iter().take(4) {
+            let url = format!("{}/versions/loader/{mc}/{v}/profile/json", meta_base(loader, mc)?);
+            if http().get(&url).send().await.is_ok_and(|r| r.status().is_success()) {
+                return Ok(v);
+            }
+        }
+    }
     let pick = list
         .iter()
-        .find(|e| match loader {
-            "fabric" => e["loader"]["stable"].as_bool() == Some(true),
-            _ => !e["loader"]["version"].as_str().unwrap_or("").contains("beta"),
-        })
+        .find(|e| e["loader"]["stable"].as_bool() == Some(true))
         .or_else(|| list.first())
         .ok_or_else(|| anyhow!(tr!("{} todavía no soporta Minecraft {mc}", "{} doesn't support Minecraft {mc} yet", display_name(loader))))?;
     pick["loader"]["version"]
@@ -111,6 +118,14 @@ pub async fn load_profile(root: &Path, loader: &str, mc: &str, version: &str) ->
 /// Versiones numéricas comparables ("66.1.9" → [66, 1, 9]).
 fn numeric(v: &str) -> Vec<u64> {
     v.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).filter_map(|p| p.parse().ok()).collect()
+}
+
+/// Versiones estables de una lista de cargadores (sin betas ni prelanzamientos), de la más nueva a la más vieja.
+fn stable_versions(list: &[Value]) -> Vec<String> {
+    let mut out: Vec<String> =
+        list.iter().filter_map(|e| e["loader"]["version"].as_str()).filter(|v| !v.contains('-')).map(String::from).collect();
+    out.sort_by_key(|v| std::cmp::Reverse(numeric(v)));
+    out
 }
 
 /// Forge: la recomendada de la versión de Minecraft, o la más nueva.
@@ -307,6 +322,16 @@ mod tests {
         assert!(is_legacy_fabric("fabric", "1.8.9") && is_legacy_fabric("fabric", "1.13.2"));
         assert!(!is_legacy_fabric("fabric", "1.14") && !is_legacy_fabric("fabric", "1.21.11") && !is_legacy_fabric("fabric", "26.3"));
         assert!(!is_legacy_fabric("quilt", "1.8.9"));
+    }
+
+    #[test]
+    fn quilt_mas_nuevo() {
+        let l: Vec<Value> = ["0.20.0-beta.9", "0.24.0", "0.9.1", "0.30.2", "0.31.0-beta.9", "0.18.4-pre.2"]
+            .iter()
+            .map(|v| serde_json::json!({ "loader": { "version": v } }))
+            .collect();
+        assert_eq!(stable_versions(&l), ["0.30.2", "0.24.0", "0.9.1"]);
+        assert!(stable_versions(&[]).is_empty());
     }
 
     #[test]

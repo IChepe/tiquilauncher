@@ -5,8 +5,9 @@
 //!   (ver `set`): el token de la cuenta solo va a Mojang.
 //! - Cada capa tiene `<id>.hd.png` (textura de 64·s × 32·s) y, si es animada, `<id>.anim.png`
 //!   (la cara de afuera de cada fotograma, 10s × 16s, una debajo de otra).
-//! - En el juego las dibuja el mod TiquiCapes (`mod/tiquicapes`), que el launcher copia a las
-//!   instancias con mods (Fabric, Quilt, NeoForge y Forge) de las versiones soportadas.
+//! - En el juego, capas, alas y sombreros los dibuja el mod TiquiCapes (`mod/tiquicapes`), que el
+//!   launcher copia a las instancias con mods (Fabric, Quilt, NeoForge y Forge) de las versiones
+//!   soportadas. Las instancias de TiquiClient no lo llevan: ese cliente ya los trae.
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -30,8 +31,44 @@ fn url(path: &str) -> String {
 }
 const MOD_FILE: &str = "tiquicapes.jar";
 
-/// Jars del mod incluidos en el launcher, por versión de Minecraft.
-const MOD_JARS: &[(&str, &[u8])] = &[("26.3", include_bytes!("../mods/tiquicapes-26.3.jar"))];
+/// Jars del mod incluidos en el launcher: versión de Minecraft, motores y archivo.
+/// Los arma `gradlew empaquetar` (ver mod/tiquicapes/versiones.json).
+const FABRIC: &[&str] = &["fabric", "quilt"];
+const FORGE: &[&str] = &["forge", "neoforge"];
+const TODOS: &[&str] = &["fabric", "quilt", "forge", "neoforge"];
+type ModJar = (&'static str, &'static [&'static str], &'static [u8]);
+const MOD_JARS: &[ModJar] = &[
+    ("26.4", TODOS, include_bytes!("../mods/tiquicapes-26.4.1-todos.jar")),
+    ("26.3", TODOS, include_bytes!("../mods/tiquicapes-26.3-todos.jar")),
+    ("26.2", TODOS, include_bytes!("../mods/tiquicapes-26.2-todos.jar")),
+    ("26.1", TODOS, include_bytes!("../mods/tiquicapes-26.1.2-todos.jar")),
+    ("1.21.11", FABRIC, include_bytes!("../mods/tiquicapes-1.21.11-fabric.jar")),
+    ("1.21.11", FORGE, include_bytes!("../mods/tiquicapes-1.21.11-mojmap.jar")),
+    ("1.21.10", FABRIC, include_bytes!("../mods/tiquicapes-1.21.10-fabric.jar")),
+    ("1.21.10", FORGE, include_bytes!("../mods/tiquicapes-1.21.10-mojmap.jar")),
+    ("1.21.8", FABRIC, include_bytes!("../mods/tiquicapes-1.21.8-fabric.jar")),
+    ("1.21.8", FORGE, include_bytes!("../mods/tiquicapes-1.21.8-mojmap.jar")),
+    ("1.21.5", FABRIC, include_bytes!("../mods/tiquicapes-1.21.5-fabric.jar")),
+    ("1.21.5", FORGE, include_bytes!("../mods/tiquicapes-1.21.5-mojmap.jar")),
+    ("1.21.4", FABRIC, include_bytes!("../mods/tiquicapes-1.21.4-fabric.jar")),
+    ("1.21.4", FORGE, include_bytes!("../mods/tiquicapes-1.21.4-mojmap.jar")),
+    ("1.21.1", FABRIC, include_bytes!("../mods/tiquicapes-1.21.1-fabric.jar")),
+    ("1.21.1", FORGE, include_bytes!("../mods/tiquicapes-1.21.1-mojmap.jar")),
+    ("1.20.4", FABRIC, include_bytes!("../mods/tiquicapes-1.20.4-fabric.jar")),
+    ("1.20.4", &["forge"], include_bytes!("../mods/tiquicapes-1.20.4-srg.jar")),
+    ("1.20.4", &["neoforge"], include_bytes!("../mods/tiquicapes-1.20.4-mojmap.jar")),
+    ("1.20.1", FABRIC, include_bytes!("../mods/tiquicapes-1.20.1-fabric.jar")),
+    ("1.20.1", FORGE, include_bytes!("../mods/tiquicapes-1.20.1-srg.jar")),
+    ("1.19.4", FABRIC, include_bytes!("../mods/tiquicapes-1.19.4-fabric.jar")),
+    ("1.19.4", FORGE, include_bytes!("../mods/tiquicapes-1.19.4-srg.jar")),
+    ("1.19.2", FABRIC, include_bytes!("../mods/tiquicapes-1.19.2-fabric.jar")),
+    ("1.19.2", FORGE, include_bytes!("../mods/tiquicapes-1.19.2-srg.jar")),
+    ("1.18.2", FABRIC, include_bytes!("../mods/tiquicapes-1.18.2-fabric.jar")),
+    ("1.18.2", FORGE, include_bytes!("../mods/tiquicapes-1.18.2-srg.jar")),
+    ("1.16.5", FABRIC, include_bytes!("../mods/tiquicapes-1.16.5-fabric.jar")),
+    ("1.16.5", FORGE, include_bytes!("../mods/tiquicapes-1.16.5-srg.jar")),
+    ("1.8.9", FABRIC, include_bytes!("../mods/tiquicapes-1.8.9-fabric.jar")),
+];
 
 fn one() -> u32 {
     1
@@ -421,20 +458,23 @@ pub async fn set_hat(state: &auth::AuthState, root: &Path, hat: Option<String>) 
     Ok(v["hat"].as_str().map(str::to_string))
 }
 
-/// Jar del mod para esta versión de Minecraft (26.3 sirve para 26.3.x).
-fn jar_for(version: &str) -> Option<&'static [u8]> {
+/// Jar del mod para esta versión de Minecraft y este motor. Desde la 26 un jar sirve para toda su
+/// familia (26.4 → 26.4.x); antes, solo para la versión exacta (1.21.1 no es 1.21.11).
+fn jar_for(version: &str, loader: &str) -> Option<&'static [u8]> {
     MOD_JARS
         .iter()
-        .find(|(v, _)| version == *v || version.strip_prefix(v).is_some_and(|rest| rest.starts_with('.')))
-        .map(|(_, jar)| *jar)
+        .find(|(v, loaders, _)| {
+            let familia = !v.starts_with("1.") && version.strip_prefix(v).is_some_and(|rest| rest.starts_with('.'));
+            (version == *v || familia) && loaders.contains(&loader)
+        })
+        .map(|(_, _, jar)| *jar)
 }
 
 /// Antes de jugar: pone o quita el mod TiquiCapes en la carpeta de mods de la instancia.
 pub fn sync_mod(game_dir: &Path, inst: &Instance, enabled: bool) -> Result<()> {
     let target = game_dir.join("mods").join(MOD_FILE);
-    // El mismo jar sirve para los cuatro cargadores (ver mod/tiquicapes/build.gradle).
-    let modded = matches!(inst.loader.as_str(), "fabric" | "quilt" | "neoforge" | "forge");
-    let jar = if enabled && modded { jar_for(&inst.version) } else { None };
+    // TiquiClient ya dibuja los cosméticos: con los dos se verían dobles.
+    let jar = if enabled && !crate::tiquiclient::is_client(inst) { jar_for(&inst.version, &inst.loader) } else { None };
     match jar {
         Some(bytes) => {
             if std::fs::read(&target).ok().as_deref() != Some(bytes) {
@@ -456,8 +496,11 @@ pub fn is_mod_file(file: &str) -> bool {
     file == MOD_FILE || file == format!("{MOD_FILE}.disabled")
 }
 
+/// Versiones con cosméticos en instancias normales, sin repetir.
 pub fn supported_versions() -> Vec<String> {
-    MOD_JARS.iter().map(|(v, _)| v.to_string()).collect()
+    let mut out: Vec<String> = MOD_JARS.iter().map(|(v, _, _)| v.to_string()).collect();
+    out.dedup();
+    out
 }
 
 #[cfg(test)]
@@ -483,10 +526,21 @@ mod tests {
 
     #[test]
     fn versions() {
-        assert!(jar_for("26.3").is_some());
-        assert!(jar_for("26.3.1").is_some());
-        assert!(jar_for("26.31").is_none());
-        assert!(jar_for("26.2").is_none());
+        for motor in ["fabric", "quilt", "forge", "neoforge"] {
+            for v in ["26.4", "26.4.1", "26.3", "26.3.1", "1.21.11", "1.21.1"] {
+                assert!(jar_for(v, motor).is_some(), "{v} {motor}");
+            }
+            assert!(jar_for("26.31", motor).is_none() && jar_for("27.1", motor).is_none());
+            assert!(jar_for("1.21", motor).is_none() && jar_for("1.21.12", motor).is_none());
+        }
+        assert!(jar_for("1.20.1", "forge").is_some() && jar_for("1.16.5", "fabric").is_some());
+        // En la 1.20.4 Forge todavía usa SRG y NeoForge ya no.
+        assert_ne!(jar_for("1.20.4", "forge"), jar_for("1.20.4", "neoforge"));
+        // Cada motor recibe su propio jar, y sin motor no hay mods.
+        assert_ne!(jar_for("1.20.1", "forge"), jar_for("1.20.1", "fabric"));
+        assert!(jar_for("1.21.1", "forge") != jar_for("1.21.11", "forge"));
+        assert!(jar_for("1.8.9", "forge").is_none() && jar_for("26.4.1", "vanilla").is_none());
+        assert_eq!(supported_versions().iter().filter(|v| *v == "1.20.1").count(), 1);
         assert!(valid_id("rana") && !valid_id("../x") && !valid_id(""));
     }
 }

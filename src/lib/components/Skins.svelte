@@ -108,7 +108,7 @@
     }
   }
 
-  // Sombreros de TiquiLauncher (los dibuja TiquiClient)
+  // Sombreros de TiquiLauncher (los dibujan TiquiClient y, en las demás instancias, el mod TiquiCapes)
   let tiquiHats = $state<TiquiHat[]>([]);
   let myHat = $state<string | null>(null);
   let hatsError = $state<string | null>(null);
@@ -126,7 +126,7 @@
   async function loadHats() {
     hatsError = null;
     try {
-      [tiquiHats, myHat, hatVersions] = await Promise.all([api.hatsCatalog(), api.hatsCurrent(), api.tiquiclientVersions()]);
+      [tiquiHats, myHat, hatVersions] = await Promise.all([api.hatsCatalog(), api.hatsCurrent(), api.capesVersions()]);
     } catch (e) {
       hatsError = String(e);
     }
@@ -137,7 +137,7 @@
     try {
       myHat = await api.hatsSet(id);
       previewHat = null;
-      app.notify("ok", id ? t("¡Sombrero puesto! Los jugadores con TiquiClient lo verán.") : t("Sombrero quitado."));
+      app.notify("ok", id ? t("¡Sombrero puesto! Lo verán los jugadores que usan TiquiLauncher.") : t("Sombrero quitado."));
     } catch (e) {
       app.notify("error", String(e));
     } finally {
@@ -356,7 +356,7 @@
       <div class="card block hats">
         <h2>{t("Sombreros")} <span class="new xmas">{t("Navidad Update")}</span></h2>
         <p class="muted">
-          {t("50 sombreros navideños en 3D: se mueven, brillan y parpadean. Los ven los jugadores que usan TiquiClient")}
+          {t("50 sombreros navideños en 3D: se mueven, brillan y parpadean. Los ven los jugadores que usan TiquiLauncher, con TiquiClient o con Fabric, Quilt, Forge y NeoForge")}
           {#if hatVersions.length}({hatVersions.join(", ")}){/if}. {t("Gratis para todos.")}
         </p>
         {#if hatsError}

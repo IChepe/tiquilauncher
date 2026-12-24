@@ -40,6 +40,7 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 | 📦 **Instancias** | Cada instancia tiene sus propios mundos, mods y ajustes. Activa, desactiva o borra mods. |
 | 👕 **Skins y capas** | Vista 3D de tu skin, sube skins nuevas (clásica o delgada), cambia de capa y guarda tus skins en una biblioteca. |
 | 🪽 **Alas** | 122 alas animadas a juego con las capas de TiquiLauncher, que se ven en el juego junto con tu capa. |
+| 🎩 **Sombreros** | 50 sombreros navideños en 3D. Se ven en TiquiClient y en tus instancias normales de Fabric, Quilt, Forge y NeoForge. |
 | 🌎 **Español e inglés** | El launcher sale en el idioma de tu sistema y lo puedes cambiar en Ajustes → Idioma. |
 | 🎨 **4 temas ticos** | Bosque Nuboso, Carreta de Sarchí, Tricolor (modo claro) y Arenal al atardecer, con banners en pixel art. |
 | ⚡ **Ligero** | Hecho con Tauri 2 (Rust) + Svelte 5: el ejecutable pesa pocos MB y usa ~40 MB de RAM. |
@@ -106,6 +107,7 @@ TiquiLauncher **only allows playing with legitimate accounts**. You can open the
 | 📦 **Instances** | Each instance has its own worlds, mods and settings. Enable, disable or delete mods. |
 | 👕 **Skins & capes** | 3D skin preview, upload new skins (classic or slim), switch capes and keep a skin library. |
 | 🪽 **Wings** | 122 animated wings matching the TiquiLauncher capes, shown in game next to your cape. |
+| 🎩 **Hats** | 50 Christmas hats in 3D. They show in TiquiClient and in your regular Fabric, Quilt, Forge and NeoForge instances. |
 | 🌎 **Spanish and English** | The launcher follows your system language, and you can change it in Settings → Language. |
 | 🎨 **4 Costa Rican themes** | Cloud Forest, Sarchí Oxcart, Tricolor (light mode) and Arenal at Sunset, with pixel-art banners. |
 | ⚡ **Lightweight** | Built with Tauri 2 (Rust) + Svelte 5: a few MB on disk and ~40 MB of RAM. |

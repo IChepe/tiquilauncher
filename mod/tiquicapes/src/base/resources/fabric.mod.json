@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "tiquicapes",
+	"version": "${version}",
+	"name": "TiquiCapes",
+	"description": "Muestra capas, alas y sombreros de TiquiLauncher. Lo instala TiquiLauncher automáticamente.",
+	"authors": ["TiquiLauncher"],
+	"contact": {
+		"homepage": "https://github.com/IChepe/tiquilauncher",
+		"sources": "https://github.com/IChepe/tiquilauncher"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"mixins": [
+		"tiquicapes.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.14.0",
+		"minecraft": "~${minecraft}",
+		"java": ">=${java}"
+	}
+}
