@@ -1,6 +1,7 @@
 package cr.tiquilauncher.client.mixin;
 
 import cr.tiquilauncher.client.mc.CosmeticHat;
+import cr.tiquilauncher.client.mc.CosmeticPet;
 import cr.tiquilauncher.client.mc.CosmeticWings;
 import cr.tiquilauncher.client.mc.WingsState;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Agrega las alas y el sombrero al dibujo de los jugadores y les pasa lo que necesitan saber de cada uno. */
+/** Agrega las alas, el sombrero y la mascota al dibujo de los jugadores y les pasa lo que necesitan saber de cada uno. */
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
 	@SuppressWarnings({"unchecked", "rawtypes"})
@@ -21,6 +22,7 @@ public abstract class AvatarRendererMixin {
 	private void tiqui$wings(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
 		((LivingEntityRendererAccessor) this).tiqui$addLayer(new CosmeticWings((AvatarRenderer) (Object) this));
 		((LivingEntityRendererAccessor) this).tiqui$addLayer(new CosmeticHat((AvatarRenderer) (Object) this));
+		((LivingEntityRendererAccessor) this).tiqui$addLayer(new CosmeticPet((AvatarRenderer) (Object) this));
 	}
 
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))

@@ -18,3 +18,10 @@ CREATE TABLE IF NOT EXISTS hats (
   hat TEXT NOT NULL,
   updated INTEGER NOT NULL
 );
+
+-- Mascota de cada jugador, con su personalización: "id:color:accesorio:lado:tamaño".
+CREATE TABLE IF NOT EXISTS pets (
+  uuid TEXT PRIMARY KEY,
+  pet TEXT NOT NULL,
+  updated INTEGER NOT NULL
+);

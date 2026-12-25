@@ -458,6 +458,116 @@ pub async fn set_hat(state: &auth::AuthState, root: &Path, hat: Option<String>) 
     Ok(v["hat"].as_str().map(str::to_string))
 }
 
+// ---------- Mascotas ----------
+// El modelo, la textura y los accesorios salen de cloudflare/capes/scripts/mascotas.
+
+/// Mascota, color o accesorio del catálogo.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PetItem {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub name_en: String,
+    #[serde(default)]
+    pub collection: String,
+    /// Cambia si se rediseña.
+    #[serde(default)]
+    pub rev: String,
+    /// Color de muestra ("#rrggbb" o "arcoiris").
+    #[serde(default)]
+    pub muestra: String,
+    /// Miniatura como data URL.
+    #[serde(default)]
+    pub data_url: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct PetCatalog {
+    pub pets: Vec<PetItem>,
+    pub colors: Vec<PetItem>,
+    pub accessories: Vec<PetItem>,
+}
+
+/// Mensaje que se firma para cambiar la mascota (debe coincidir con cloudflare/capes/src/index.js).
+fn pet_message(uuid: &str, ts: i64, pet: Option<&str>) -> String {
+    format!("tiquipet:{uuid}:{ts}:{}", pet.unwrap_or(""))
+}
+
+/// Mascota personalizada: "id:color:accesorio:lado:tamaño" (accesorio "-" = ninguno).
+fn valid_pet(v: &str) -> bool {
+    let p: Vec<&str> = v.split(':').collect();
+    matches!(p[..], [id, color, acc, lado, tam]
+        if valid_id(id) && valid_id(color) && (acc == "-" || valid_id(acc)) && matches!(lado, "d" | "i") && matches!(tam, "chica" | "normal" | "grande"))
+}
+
+/// Catálogo de mascotas, colores y accesorios con sus miniaturas.
+pub async fn pet_catalog() -> Result<PetCatalog> {
+    static C: OnceLock<Mutex<Option<PetCatalog>>> = OnceLock::new();
+    let mut guard = C.get_or_init(|| Mutex::new(None)).lock().await;
+    if let Some(c) = guard.as_ref() {
+        return Ok(c.clone());
+    }
+    let mut out: PetCatalog = http()
+        .get(url("/v1/pets"))
+        .send()
+        .await?
+        .error_for_status()
+        .context(crate::i18n::t("No se pudo cargar el catálogo de mascotas", "Couldn't load the pets catalog"))?
+        .json()
+        .await?;
+    use futures::stream::{self, StreamExt, TryStreamExt};
+    for (dir, list) in [("", &mut out.pets), ("acc/", &mut out.accessories)] {
+        *list = stream::iter(std::mem::take(list).into_iter().filter(|h| valid_id(&h.id)))
+            .map(|mut h| async move {
+                let path = format!("/v1/pets/{dir}{}.mini.png?v={}", h.id, h.rev);
+                let bytes = http().get(url(&path)).send().await?.error_for_status()?.bytes().await?;
+                h.data_url = crate::skins::data_url(&bytes);
+                anyhow::Ok(h)
+            })
+            .buffered(16)
+            .try_collect()
+            .await
+            .context(crate::i18n::t("No se pudieron cargar las imágenes de las mascotas", "Couldn't load the pet images"))?;
+    }
+    *guard = Some(out.clone());
+    Ok(out)
+}
+
+/// Modelo 3D de una mascota, o de un accesorio.
+pub async fn pet_model(id: &str, accessory: bool) -> Result<HatModel> {
+    static C: OnceLock<Mutex<std::collections::HashMap<String, HatModel>>> = OnceLock::new();
+    if !valid_id(id) {
+        bail!(crate::i18n::t("Mascota inválida", "Invalid pet"));
+    }
+    let key = format!("{}{id}", if accessory { "acc/" } else { "" });
+    let mut cache = C.get_or_init(Default::default).lock().await;
+    if let Some(m) = cache.get(&key) {
+        return Ok(m.clone());
+    }
+    let model: Value = http().get(url(&format!("/v1/pets/{key}.json"))).send().await?.error_for_status()?.json().await?;
+    let png = http().get(url(&format!("/v1/pets/{key}.png"))).send().await?.error_for_status()?.bytes().await?;
+    let out = HatModel { model, texture: crate::skins::data_url(&png) };
+    cache.insert(key, out.clone());
+    Ok(out)
+}
+
+/// Mascota de la cuenta con su personalización (o None).
+pub async fn current_pet(uuid: &str) -> Result<Option<String>> {
+    let uuid = uuid.replace('-', "");
+    let v: Value = http().get(url(&format!("/v1/players/{uuid}"))).send().await?.error_for_status()?.json().await?;
+    Ok(v["pet"]["valor"].as_str().filter(|c| valid_pet(c)).map(str::to_string))
+}
+
+/// Cambia la mascota de la cuenta con sesión iniciada (None = quitarla).
+pub async fn set_pet(state: &auth::AuthState, root: &Path, pet: Option<String>) -> Result<Option<String>> {
+    if pet.as_deref().is_some_and(|p| !valid_pet(p)) {
+        bail!(crate::i18n::t("Mascota inválida", "Invalid pet"));
+    }
+    let v = signed_put(state, root, "pet", pet.as_deref(), pet_message).await?;
+    Ok(v["pet"].as_str().map(str::to_string))
+}
+
 /// Jar del mod para esta versión de Minecraft y este motor. Desde la 26 un jar sirve para toda su
 /// familia (26.4 → 26.4.x); antes, solo para la versión exacta (1.21.1 no es 1.21.11).
 fn jar_for(version: &str, loader: &str) -> Option<&'static [u8]> {
@@ -522,6 +632,14 @@ mod tests {
         assert_eq!(message("abc", 1, None), "tiquicapes:abc:1:");
         assert_eq!(wings_message("abc", 1, Some("fuego")), "tiquiwings:abc:1:fuego");
         assert_eq!(hat_message("abc", 1, Some("arbol")), "tiquihat:abc:1:arbol");
+        assert_eq!(pet_message("abc", 1, Some("danta:natural:-:d:normal")), "tiquipet:abc:1:danta:natural:-:d:normal");
+    }
+
+    #[test]
+    fn mascotas() {
+        assert!(valid_pet("perezoso_tres:dorado:chonete:i:grande") && valid_pet("danta:natural:-:d:normal"));
+        assert!(!valid_pet("danta") && !valid_pet("danta:natural:-:x:normal") && !valid_pet("../x:natural:-:d:normal"));
+        assert!(!valid_pet("danta:natural:-:d:gigante") && !valid_pet("danta:natural:-:d:normal:x"));
     }
 
     #[test]

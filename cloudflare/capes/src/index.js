@@ -6,6 +6,8 @@
 //   en /v1/wings. Capa y alas son independientes: se pueden usar las dos juntas.
 // - Los sombreros igual: /v1/hats/<id>.json (modelo), <id>.png (textura), <id>.mini.png (miniatura)
 //   y el catálogo en /v1/hats.
+// - Las mascotas igual: /v1/pets/<id>.json|.png|.mini.png, sus accesorios en /v1/pets/acc/ y el
+//   catálogo (mascotas, colores y accesorios) en /v1/pets.
 // - Cualquiera puede preguntar qué capa usa un jugador: GET /v1/players/<uuid>
 // - Para cambiar TU capa hay que demostrar que eres dueño de la cuenta, con el certificado de
 //   jugador que Mojang le da a cada cuenta (el mismo que Minecraft usa para firmar el chat):
@@ -20,6 +22,7 @@
 import { CAPES } from "./capes.js";
 import { WINGS } from "./wings.js";
 import { HATS } from "./hats.js";
+import { PETS, PET_ACCESSORIES, PET_COLORS } from "./pets.js";
 import { MOJANG_KEYS } from "./mojang-keys.js";
 
 const MAX_SKEW = 300; // segundos de diferencia de reloj aceptados
@@ -86,6 +89,23 @@ export const wingsMessage = (uuid, ts, wings) => `tiquiwings:${uuid}:${ts}:${win
 
 /** Mensaje que firma el launcher para cambiar el sombrero. */
 export const hatMessage = (uuid, ts, hat) => `tiquihat:${uuid}:${ts}:${hat ?? ""}`;
+
+/** Mensaje que firma el launcher para cambiar la mascota. */
+export const petMessage = (uuid, ts, pet) => `tiquipet:${uuid}:${ts}:${pet ?? ""}`;
+
+const PET_SIZES = { chica: 0.8, normal: 1, grande: 1.2 };
+/**
+ * Mascota con su personalización en un solo texto: "id:color:accesorio:lado:tamaño"
+ * (accesorio "-" = ninguno; lado "d" o "i"). Devuelve lo que el mod necesita, o null si algo no existe.
+ */
+export function petInfo(value) {
+  const p = String(value).split(":");
+  if (p.length !== 5) return null;
+  const pet = PETS.find((x) => x.id === p[0]), color = PET_COLORS.findIndex((c) => c.id === p[1]);
+  const acc = p[2] === "-" ? null : PET_ACCESSORIES.find((a) => a.id === p[2]);
+  if (!pet || color < 0 || acc === undefined || !/^[di]$/.test(p[3]) || !Object.hasOwn(PET_SIZES, p[4])) return null;
+  return { id: pet.id, rev: pet.rev, color, acc: acc && { id: acc.id, rev: acc.rev }, lado: p[3], tam: PET_SIZES[p[4]], valor: String(value) };
+}
 
 /** Lo que el mod necesita para dibujar unas alas. */
 const wingInfo = (w) => ({
@@ -171,15 +191,21 @@ export default {
       return json(HATS, 200, { "Cache-Control": "public, max-age=300" });
     }
 
-    // Capa, alas y sombrero de un jugador
+    // Catálogo de mascotas
+    if (request.method === "GET" && path === "/v1/pets") {
+      return json({ pets: PETS, colors: PET_COLORS, accessories: PET_ACCESSORIES }, 200, { "Cache-Control": "public, max-age=300" });
+    }
+
+    // Capa, alas, sombrero y mascota de un jugador
     const m = path.match(/^\/v1\/players\/([0-9a-fA-F-]{32,36})$/);
     if (request.method === "GET" && m) {
       const uuid = normUuid(m[1]);
       if (!uuid) return json({ error: "UUID inválido" }, 400);
-      const [row, wrow, hrow] = await env.DB.batch([
+      const [row, wrow, hrow, prow] = await env.DB.batch([
         env.DB.prepare("SELECT cape FROM capes WHERE uuid = ?").bind(uuid),
         env.DB.prepare("SELECT wings FROM wings WHERE uuid = ?").bind(uuid),
         env.DB.prepare("SELECT hat FROM hats WHERE uuid = ?").bind(uuid),
+        env.DB.prepare("SELECT pet FROM pets WHERE uuid = ?").bind(uuid),
       ]).then((rs) => rs.map((r) => r.results?.[0] ?? null));
       const info = row && CAPES.find((c) => c.id === row.cape);
       // scale/frames/frameMs: cómo cargar <id>.hd.png y <id>.anim.png (mod 1.1+; el 1.0 solo lee "cape").
@@ -192,6 +218,8 @@ export default {
       // Sombrero (TiquiClient 1.1+): el modelo está en /v1/hats/<id>.json; rev cambia si se rediseña.
       const hat = hrow && HATS.find((h) => h.id === hrow.hat);
       body.hat = hat ? { id: hat.id, rev: hat.rev } : null;
+      // Mascota (TiquiClient 1.2+ y TiquiCapes 2.1+): el modelo está en /v1/pets/<id>.json.
+      body.pet = prow ? petInfo(prow.pet) : null;
       return json(body, 200, { "Cache-Control": "public, max-age=60" });
     }
 
@@ -246,6 +274,23 @@ export default {
           .run();
       }
       return json({ uuid, hat });
+    }
+
+    // Cambiar mi mascota: igual, con { pet: "id:color:accesorio:lado:tamaño" }
+    if (request.method === "PUT" && path === "/v1/me/pet") {
+      const v = await verifySigned(request, "pet", (p) => typeof p === "string" && petInfo(p) !== null, "Esa mascota no existe", petMessage);
+      if (v instanceof Response) return v;
+      const { uuid, value: pet, now } = v;
+      if (pet === null) {
+        await env.DB.prepare("DELETE FROM pets WHERE uuid = ?").bind(uuid).run();
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO pets (uuid, pet, updated) VALUES (?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET pet = excluded.pet, updated = excluded.updated",
+        )
+          .bind(uuid, pet, now)
+          .run();
+      }
+      return json({ uuid, pet });
     }
 
     return json({ error: "No encontrado" }, 404);

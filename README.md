@@ -41,6 +41,7 @@ TiquiLauncher **solo permite jugar con cuentas legítimas**. Puedes abrir el lau
 | 👕 **Skins y capas** | Vista 3D de tu skin, sube skins nuevas (clásica o delgada), cambia de capa y guarda tus skins en una biblioteca. |
 | 🪽 **Alas** | 122 alas animadas a juego con las capas de TiquiLauncher, que se ven en el juego junto con tu capa. |
 | 🎩 **Sombreros** | 50 sombreros navideños en 3D. Se ven en TiquiClient y en tus instancias normales de Fabric, Quilt, Forge y NeoForge. |
+| 🐾 **Mascotas** | 150 mascotas animadas que van en tu hombro: mobs, animales del mundo y fauna de Costa Rica. Con 7 colores, 14 accesorios, hombro y tamaño a tu gusto. Se ven en TiquiClient y en Fabric, Quilt, Forge y NeoForge. |
 | 🌎 **Español e inglés** | El launcher sale en el idioma de tu sistema y lo puedes cambiar en Ajustes → Idioma. |
 | 🎨 **4 temas ticos** | Bosque Nuboso, Carreta de Sarchí, Tricolor (modo claro) y Arenal al atardecer, con banners en pixel art. |
 | ⚡ **Ligero** | Hecho con Tauri 2 (Rust) + Svelte 5: el ejecutable pesa pocos MB y usa ~40 MB de RAM. |

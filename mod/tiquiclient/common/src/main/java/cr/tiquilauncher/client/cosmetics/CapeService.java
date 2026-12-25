@@ -82,7 +82,7 @@ public final class CapeService {
 	private static Entry entry(UUID id) {
 		long now = System.currentTimeMillis();
 		Entry e = PLAYERS.get(id);
-		if (e == null || (!e.pending && now - e.fetchedAt > (e.info != null || WingService.wears(id) || HatService.wears(id) ? WORN_TTL_MS : TTL_MS))) {
+		if (e == null || (!e.pending && now - e.fetchedAt > (e.info != null || WingService.wears(id) || HatService.wears(id) || PetService.wears(id) ? WORN_TTL_MS : TTL_MS))) {
 			Info previous = e == null ? null : e.info;
 			PLAYERS.put(id, new Entry(previous, now, true));
 			Api.POOL.execute(() -> fetch(id, previous));
@@ -165,6 +165,7 @@ public final class CapeService {
 			Wardrobe.overlay(id, o);
 			WingService.accept(id, o);
 			HatService.accept(id, o);
+			PetService.accept(id, o);
 			Info info = parse(o);
 			PLAYERS.put(id, new Entry(info, System.currentTimeMillis(), false));
 			if (info != null) load(info);

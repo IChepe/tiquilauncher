@@ -1,6 +1,7 @@
 package cr.tiquilauncher.capes.mixin;
 
 import cr.tiquilauncher.capes.Alas;
+import cr.tiquilauncher.capes.Mascota;
 import cr.tiquilauncher.capes.Sombrero;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Agrega las alas y el sombrero al dibujo de los jugadores. */
+/** Agrega las alas, el sombrero y la mascota al dibujo de los jugadores. */
 @Mixin(PlayerRenderer.class)
 public abstract class JugadorMixin extends LivingEntityRenderer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	private JugadorMixin() {
@@ -23,5 +24,6 @@ public abstract class JugadorMixin extends LivingEntityRenderer<AbstractClientPl
 	private void tiquicapes$capas(EntityRenderDispatcher dispatcher, boolean slim, CallbackInfo ci) {
 		addLayer(new Alas(this));
 		addLayer(new Sombrero(this));
+		addLayer(new Mascota(this));
 	}
 }

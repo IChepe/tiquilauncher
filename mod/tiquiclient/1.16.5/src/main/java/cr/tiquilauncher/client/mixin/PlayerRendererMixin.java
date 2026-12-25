@@ -1,6 +1,7 @@
 package cr.tiquilauncher.client.mixin;
 
 import cr.tiquilauncher.client.mc.CosmeticHat;
+import cr.tiquilauncher.client.mc.CosmeticPet;
 import cr.tiquilauncher.client.mc.CosmeticWings;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Agrega las alas y el sombrero al dibujo de los jugadores. */
+/** Agrega las alas, el sombrero y la mascota al dibujo de los jugadores. */
 @Mixin(PlayerRenderer.class)
 public abstract class PlayerRendererMixin extends LivingEntityRenderer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	private PlayerRendererMixin() {
@@ -23,5 +24,6 @@ public abstract class PlayerRendererMixin extends LivingEntityRenderer<AbstractC
 	private void tiqui$wings(EntityRenderDispatcher dispatcher, boolean slim, CallbackInfo ci) {
 		addLayer(new CosmeticWings(this));
 		addLayer(new CosmeticHat(this));
+		addLayer(new CosmeticPet(this));
 	}
 }

@@ -199,7 +199,7 @@ public final class HatService {
 	}
 
 	/** Normal de la cara (producto cruz de dos lados), igual en sus 4 vértices. */
-	private static void normal(float[] v, int a) {
+	static void normal(float[] v, int a) {
 		int s = WingMesh.STRIDE, b = a + s, c = a + s * 2;
 		float ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2];
 		float wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];

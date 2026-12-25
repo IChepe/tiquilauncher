@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
- * El armario: catálogos de capas, alas y sombreros para ponérselos sin salir del juego.
+ * El armario: catálogos de capas, alas, sombreros y mascotas para ponérselos sin salir del juego.
  *
  * Al elegir algo se ve al instante en tu jugador y, medio segundo después (por si sigues probando), se guarda en el
  * servidor. Para demostrar que la cuenta es tuya se firma con el certificado de jugador de Mojang, igual que en el
@@ -42,7 +42,8 @@ public final class Wardrobe {
 	public enum Kind {
 		CAPE("Capas", "Tu capa", "Ninguna", "cape", "/v1/capes", "tiquicapes", ClientSettings.CAPES),
 		WINGS("Alas", "Tus alas", "Ninguna", "wings", "/v1/wings", "tiquiwings", ClientSettings.WINGS),
-		HAT("Sombreros", "Tu sombrero", "Ninguno", "hat", "/v1/hats", "tiquihat", ClientSettings.HATS);
+		HAT("Sombreros", "Tu sombrero", "Ninguno", "hat", "/v1/hats", "tiquihat", ClientSettings.HATS),
+		PET("Mascotas", "Tu mascota", "Ninguna", "pet", "/v1/pets", "tiquipet", ClientSettings.PETS);
 
 		public final String label, mine, none;
 		public final Setting.Bool visible;
@@ -126,7 +127,7 @@ public final class Wardrobe {
 					w = one * 2;
 				} else {
 					w = h = 160;
-					px = Api.image("/v1/hats/" + id + ".mini.png", w, h, 256 * 1024);
+					px = Api.image((kind == Kind.PET ? "/v1/pets/" : "/v1/hats/") + id + ".mini.png", w, h, 256 * 1024);
 					// Al suavizarla, la fila de abajo se asomaría por arriba.
 					Arrays.fill(px, w * (h - 1), w * h, 0);
 				}
@@ -155,6 +156,118 @@ public final class Wardrobe {
 					}
 			return out;
 		}
+	}
+
+	// ── Personalización de la mascota ──
+
+	/** Un color o un accesorio que se le puede poner a la mascota. */
+	public static final class Extra {
+		public final String id, name;
+		/** Color de muestra (ARGB); 0 = arcoíris. */
+		public final int swatch;
+		final JsonObject data;
+
+		Extra(String id, String name, int swatch, JsonObject data) {
+			this.id = id;
+			this.name = name;
+			this.swatch = swatch;
+			this.data = data;
+		}
+	}
+
+	private static final String[] SIZES = {"chica", "normal", "grande"};
+	private static final float[] SCALES = {0.8f, 1f, 1.2f};
+	public static final String[] SIZE_NAMES = {"Chica", "Normal", "Grande"};
+	private static volatile List<Extra> petColors = new ArrayList<>(), petAccessories = new ArrayList<>();
+	/** Estilo elegido. petAccessory: -1 = ninguno. */
+	private static int petColor, petAccessory = -1, petSize = 1;
+	private static boolean petLeft, styleRead;
+
+	public static List<Extra> petColors() {
+		return petColors;
+	}
+
+	public static int petColor() {
+		return petColor;
+	}
+
+	public static int petSize() {
+		return petSize;
+	}
+
+	public static boolean petLeft() {
+		return petLeft;
+	}
+
+	public static String petAccessoryName() {
+		return petAccessory < 0 || petAccessory >= petAccessories.size() ? "Sin accesorio" : petAccessories.get(petAccessory).name;
+	}
+
+	public static void setPetColor(int color) {
+		petColor = color;
+		restyle();
+	}
+
+	/** Pasa al accesorio siguiente (1) o anterior (-1); en medio está "ninguno". */
+	public static void turnPetAccessory(int step) {
+		int n = petAccessories.size() + 1;
+		petAccessory = (petAccessory + 1 + step + n) % n - 1;
+		restyle();
+	}
+
+	public static void setPetSide(boolean left) {
+		petLeft = left;
+		restyle();
+	}
+
+	public static void setPetSize(int size) {
+		petSize = size;
+		restyle();
+	}
+
+	private static void restyle() {
+		String id = worn(Kind.PET);
+		if (id != null && Kind.PET.items != null) for (Item i : Kind.PET.items) if (i.id.equals(id)) wear(Kind.PET, i);
+	}
+
+	/** La primera vez, los controles empiezan con lo que la mascota ya tenía puesto. */
+	private static void readStyle(UUID me) {
+		if (styleRead || petColors.isEmpty()) return;
+		String value = PetService.petValue(me);
+		if (value == null) return;
+		styleRead = true;
+		String[] p = value.split(":");
+		if (p.length != 5) return;
+		for (int i = 0; i < petColors.size(); i++) if (petColors.get(i).id.equals(p[1])) petColor = i;
+		for (int i = 0; i < petAccessories.size(); i++) if (petAccessories.get(i).id.equals(p[2])) petAccessory = i;
+		petLeft = p[3].equals("i");
+		petSize = Math.max(0, Arrays.asList(SIZES).indexOf(p[4]));
+	}
+
+	/** La mascota con el estilo elegido, con la misma forma que usa GET /v1/players. */
+	private static JsonObject styled(Item item) {
+		styleRead = true;
+		Extra acc = petAccessory < 0 || petAccessory >= petAccessories.size() ? null : petAccessories.get(petAccessory);
+		JsonObject o = new JsonObject();
+		o.addProperty("id", item.id);
+		o.add("rev", item.data.get("rev"));
+		o.addProperty("color", petColor);
+		o.add("acc", acc == null ? JsonNull.INSTANCE : acc.data);
+		o.addProperty("lado", petLeft ? "i" : "d");
+		o.addProperty("tam", SCALES[petSize]);
+		o.addProperty("valor", item.id + ":" + (petColor < petColors.size() ? petColors.get(petColor).id : "natural") + ":" + (acc == null ? "-" : acc.id)
+				+ ":" + (petLeft ? "i" : "d") + ":" + SIZES[petSize]);
+		return o;
+	}
+
+	private static List<Extra> extras(JsonArray list) {
+		List<Extra> out = new ArrayList<>();
+		for (JsonElement e : list) {
+			JsonObject o = e.getAsJsonObject();
+			String id = o.get("id").getAsString(), c = text(o, "muestra", "");
+			if (ID.matcher(id).matches()) out.add(new Extra(id, text(o, "name", id), c.matches("#[0-9a-fA-F]{6}") ? 0xFF000000 | Integer.parseInt(c.substring(1), 16) : 0, o));
+		}
+		return out;
 	}
 
 	/** De dónde sale el certificado de jugador (la autoprueba pone uno de mentira). */
@@ -199,7 +312,12 @@ public final class Wardrobe {
 
 	private static void loadCatalog(Kind k) {
 		try {
-			JsonArray list = new JsonParser().parse(new String(Api.get(k.path, 1024 * 1024), StandardCharsets.UTF_8)).getAsJsonArray();
+			JsonElement all = new JsonParser().parse(new String(Api.get(k.path, 1024 * 1024), StandardCharsets.UTF_8));
+			if (k == Kind.PET) {
+				petColors = extras(all.getAsJsonObject().getAsJsonArray("colors"));
+				petAccessories = extras(all.getAsJsonObject().getAsJsonArray("accessories"));
+			}
+			JsonArray list = k == Kind.PET ? all.getAsJsonObject().getAsJsonArray("pets") : all.getAsJsonArray();
 			List<Item> out = new ArrayList<>();
 			for (JsonElement e : list) {
 				JsonObject o = e.getAsJsonObject();
@@ -225,6 +343,11 @@ public final class Wardrobe {
 	/** Id de lo que llevas puesto, o null. */
 	public static String worn(Kind k) {
 		UUID me = Game.get().accountId();
+		if (k == Kind.PET) {
+			String id = PetService.petId(me);
+			readStyle(me);
+			return id;
+		}
 		return k == Kind.CAPE ? CapeService.capeId(me) : k == Kind.WINGS ? WingService.wingsId(me) : HatService.hatId(me);
 	}
 
@@ -235,7 +358,9 @@ public final class Wardrobe {
 			k.saveError = "Inicia sesión con tu cuenta de Minecraft para usar cosméticos.";
 			return;
 		}
-		k.chosen = item == null ? JsonNull.INSTANCE : item.data;
+		JsonObject data = item == null ? null : k == Kind.PET ? styled(item) : item.data;
+		String value = item == null ? null : k == Kind.PET ? data.get("valor").getAsString() : item.id;
+		k.chosen = data == null ? JsonNull.INSTANCE : data;
 		k.chosenAt = System.currentTimeMillis();
 		k.saveError = null;
 		k.savedAt = 0;
@@ -246,8 +371,9 @@ public final class Wardrobe {
 		put(k, o);
 		if (k == Kind.CAPE) CapeService.wear(me, o);
 		else if (k == Kind.WINGS) WingService.wear(me, o);
-		else HatService.wear(me, o);
-		SAVER.schedule(() -> save(k, turn, me, item == null ? null : item.id), SAVE_DELAY_MS, TimeUnit.MILLISECONDS);
+		else if (k == Kind.HAT) HatService.wear(me, o);
+		else PetService.wear(me, o);
+		SAVER.schedule(() -> save(k, turn, me, value), SAVE_DELAY_MS, TimeUnit.MILLISECONDS);
 	}
 
 	public static boolean saving(Kind k) {

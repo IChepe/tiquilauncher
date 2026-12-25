@@ -9,6 +9,7 @@
   import { t } from "$lib/i18n.svelte";
   import { api, type TiquiWing } from "$lib/api";
   import { HatModel } from "$lib/hats3d";
+  import { PetModel, type PetStyle } from "$lib/pets3d";
   import { WingsModel } from "$lib/wings3d";
 
   let {
@@ -17,6 +18,7 @@
     capeAnim = null,
     wings = null,
     hat = null,
+    pet = null,
     model = "classic",
     width = 300,
     height = 420,
@@ -28,6 +30,8 @@
     wings?: TiquiWing | null;
     /** Id del sombrero de TiquiLauncher. */
     hat?: string | null;
+    /** Mascota en el hombro, con su personalización. */
+    pet?: PetStyle | null;
     model?: "classic" | "slim";
     width?: number;
     height?: number;
@@ -124,6 +128,53 @@
         model.removeFromParent();
         model.dispose();
       }
+    };
+  });
+
+  // Mascota: al cambiar el color, el hombro o el tamaño no se vuelve a cargar el modelo.
+  const petId = $derived(pet?.id ?? null);
+  const petAcc = $derived(pet?.acc ?? null);
+  let petModel = $state.raw<PetModel | null>(null);
+  $effect(() => {
+    const v = viewer;
+    const id = petId;
+    if (!v || !id) return;
+    let model: PetModel | null = null;
+    let raf = 0;
+    let stop = false;
+    api.petsModel(id).then(PetModel.load).then((m) => {
+      if (stop) return m.dispose();
+      model = m;
+      if (pet) m.style(pet);
+      v.playerObject.skin.body.add(m);
+      petModel = m;
+      const tick = () => {
+        m.update();
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    }, () => {});
+    return () => {
+      stop = true;
+      cancelAnimationFrame(raf);
+      petModel = null;
+      model?.removeFromParent();
+      model?.dispose();
+    };
+  });
+  $effect(() => {
+    if (pet && petModel) petModel.style(pet);
+  });
+  $effect(() => {
+    const m = petModel;
+    const acc = petAcc;
+    if (!m) return;
+    let stop = false;
+    (acc ? api.petsModel(acc, true) : Promise.resolve(null)).then((d) => {
+      if (!stop) m.accessory(d);
+    }, () => {});
+    return () => {
+      stop = true;
     };
   });
 

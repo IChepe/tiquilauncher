@@ -27,12 +27,15 @@ public final class ClientSettings {
 	public static final Setting.Bool HATS = new Setting.Bool("hats", "Mostrar sombreros",
 			"Los tuyos y los de los demás jugadores.", true);
 
+	public static final Setting.Bool PETS = new Setting.Bool("pets", "Mostrar mascotas",
+			"La tuya y las de los demás jugadores.", true);
+
 	/** Pestaña Ajustes. */
 	public static final List<Setting<?>> GENERAL = Arrays.<Setting<?>>asList(BLUR, ANIMATIONS, HIDE_HUD_IN_MENU, CUSTOM_TITLE);
 	/** Pestaña Cosméticos. */
-	public static final List<Setting<?>> COSMETICS = Arrays.<Setting<?>>asList(CAPES, WINGS, HATS);
+	public static final List<Setting<?>> COSMETICS = Arrays.<Setting<?>>asList(CAPES, WINGS, HATS, PETS);
 	/** Todo lo que se guarda. */
-	public static final List<Setting<?>> ALL = Arrays.<Setting<?>>asList(THEME, BLUR, ANIMATIONS, HIDE_HUD_IN_MENU, CUSTOM_TITLE, CAPES, WINGS, HATS);
+	public static final List<Setting<?>> ALL = Arrays.<Setting<?>>asList(THEME, BLUR, ANIMATIONS, HIDE_HUD_IN_MENU, CUSTOM_TITLE, CAPES, WINGS, HATS, PETS);
 
 	/** Multiplicador de duración de las animaciones (0 = sin animación). */
 	public static float animScale() {

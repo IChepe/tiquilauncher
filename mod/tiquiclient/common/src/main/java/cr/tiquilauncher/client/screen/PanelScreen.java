@@ -368,26 +368,26 @@ public final class PanelScreen extends TiquiScreen {
 
 	private static final float PVW = 328, PVX = CX + CW - PVW, GRID = CW - PVW - 34;
 
-	/** Cambia de catálogo (capas, alas o sombreros). */
+	/** Cambia de catálogo (capas, alas, sombreros o mascotas). */
 	public void showKind(Wardrobe.Kind k) {
 		kind = k;
 		scrollTarget = 0;
-		// Las capas y las alas se ven por detrás; los sombreros, de frente.
-		yawTarget = k == Wardrobe.Kind.HAT ? 22 : 205;
+		// Las capas y las alas se ven por detrás; los sombreros y las mascotas, de frente.
+		yawTarget = k == Wardrobe.Kind.HAT ? 22 : k == Wardrobe.Kind.PET ? 8 : 205;
 	}
 
 	private void cosmetics(Gfx g, Theme th) {
-		header(g, th, "Cosméticos", "Clic para ponértelo: se ve al instante y lo ven los demás jugadores con TiquiClient");
+		header(g, th, "Cosméticos", "Clic para ponértelo: se ve al instante y lo ven los demás jugadores con TiquiLauncher");
 		searchBox(g, th, CX + CW - 380, 66, 330, "Buscar cosméticos…");
 
-		// Capas · Alas · Sombreros
+		// Capas · Alas · Sombreros · Mascotas
 		float x = CX, y = 140;
 		for (Wardrobe.Kind k : Wardrobe.Kind.values()) {
 			float w = Draw.width(k.label, Draw.SEMIBOLD, 14) + 60;
 			float s = anim.to("kind" + k, kind == k, 16), h = anim.to("kindh" + k, hover(x, y, w, 36), 18);
 			int fg = Theme.mix(th.muted, th.onAccent, s);
 			Draw.round(g, x, y, w, 36, 18, Theme.mix(Theme.mix(th.surface2, th.surface3, h), th.accent, s));
-			Draw.icon(g, k == Wardrobe.Kind.CAPE ? Icon.SHIRT : k == Wardrobe.Kind.WINGS ? Icon.WINGS : Icon.HAT, x + 15, y + 9, 18, fg);
+			Draw.icon(g, k == Wardrobe.Kind.CAPE ? Icon.SHIRT : k == Wardrobe.Kind.WINGS ? Icon.WINGS : k == Wardrobe.Kind.HAT ? Icon.HAT : Icon.PAW, x + 15, y + 9, 18, fg);
 			Draw.text(g, k.label, Draw.SEMIBOLD, x + 41, y + 11, 14, fg);
 			hit(x, y, w, 36, () -> showKind(k));
 			x += w + 10;
@@ -455,7 +455,7 @@ public final class PanelScreen extends TiquiScreen {
 		if (item == null) Draw.icon(g, Icon.CLOSE, x + w / 2 - 20, yy + 50, 40, th.muted);
 		else {
 			Object t = item.thumb();
-			if (t != null) Draw.picture(g, t, item.thumbW(), item.thumbH(), x + 14, yy + 14, w - 28, 116, kind == Wardrobe.Kind.HAT);
+			if (t != null) Draw.picture(g, t, item.thumbW(), item.thumbH(), x + 14, yy + 14, w - 28, 116, kind == Wardrobe.Kind.HAT || kind == Wardrobe.Kind.PET);
 		}
 		Draw.textCentered(g, item == null ? kind.none : Draw.fit(item.name, Draw.SEMIBOLD, 13, w - 20), Draw.SEMIBOLD, x + w / 2, yy + 146, 13, Theme.mix(th.muted, th.text, Math.max(hv, o)));
 		if (o > 0.01f) {
@@ -467,7 +467,9 @@ public final class PanelScreen extends TiquiScreen {
 
 	/** Tu jugador con lo que llevas puesto; se gira arrastrando. */
 	private void preview(Gfx g, Theme th, List<Wardrobe.Item> all, String worn) {
-		float x = PVX, y = 140, h = GB - y, top = y + 12, bottom = y + 470, mid = x + PVW / 2;
+		float x = PVX, y = 140, h = GB - y, top = y + 12, mid = x + PVW / 2;
+		// La mascota necesita espacio para sus controles.
+		float bottom = y + (kind == Wardrobe.Kind.PET ? 296 : 470);
 		Draw.round(g, x, y, PVW, h, 22, th.surface);
 		Draw.ring(g, x, y, PVW, h, 22, 1.5f, th.border);
 		Wardrobe.Item item = null;
@@ -491,7 +493,7 @@ public final class PanelScreen extends TiquiScreen {
 			Draw.textCentered(g, "Arrastra para girar", Draw.REGULAR, mid, bottom + 2, 12, th.faint);
 		} else {
 			Object t = item == null ? null : item.thumb();
-			if (t != null) Draw.picture(g, t, item.thumbW(), item.thumbH(), x + 34, top + 60, PVW - 68, 260, kind == Wardrobe.Kind.HAT);
+			if (t != null) Draw.picture(g, t, item.thumbW(), item.thumbH(), x + 34, top + 60, PVW - 68, 260, kind == Wardrobe.Kind.HAT || kind == Wardrobe.Kind.PET);
 			Draw.textCentered(g, "Entra a un mundo para verte en 3D", Draw.REGULAR, mid, bottom + 2, 12, th.faint);
 		}
 
@@ -509,6 +511,8 @@ public final class PanelScreen extends TiquiScreen {
 		} else if (Wardrobe.saving(kind)) Draw.textCentered(g, "Guardando…", Draw.REGULAR, mid, ty + 52, 13, th.muted);
 		else if (Wardrobe.justSaved(kind)) Draw.textCentered(g, "Guardado", Draw.SEMIBOLD, mid, ty + 52, 13, th.success);
 
+		if (kind == Wardrobe.Kind.PET && worn != null && !Wardrobe.petColors().isEmpty()) petStyle(g, th, x + 14, GB - 292, PVW - 28);
+
 		// Mostrar u ocultar este tipo de cosmético en el juego
 		float ry = GB - 66;
 		boolean hov = hover(x + 14, ry, PVW - 28, 52);
@@ -516,6 +520,53 @@ public final class PanelScreen extends TiquiScreen {
 		Draw.text(g, "Mostrar " + kind.label.toLowerCase(Locale.ROOT), Draw.SEMIBOLD, x + 32, ry + 19, 14, th.text);
 		toggle(g, th, x + PVW - 14 - 18 - 52, ry + 11, anim.to("shown" + kind, kind.visible.on(), 16), true, hov);
 		hit(x + 14, ry, PVW - 28, 52, kind.visible::toggle);
+	}
+
+	/** Personalizar la mascota: color, accesorio, hombro y tamaño. */
+	private void petStyle(Gfx g, Theme th, float x, float y, float w) {
+		List<Wardrobe.Extra> colors = Wardrobe.petColors();
+		float step = w / colors.size();
+		for (int i = 0; i < colors.size(); i++) {
+			int c = i;
+			float cx = x + step * (i + 0.5f), cy = y + 18, on = anim.to("pc" + i, Wardrobe.petColor() == i, 16), hv = anim.to("pch" + i, hover(cx - step / 2, y, step, 36), 18);
+			if (on > 0.01f) Draw.circle(g, cx, cy, 16, Theme.fade(th.accent, on));
+			Draw.circle(g, cx, cy, 13, th.surface);
+			int s = colors.get(i).swatch;
+			float r = 10.5f + hv;
+			if (s != 0) Draw.circle(g, cx, cy, r, s);
+			else {
+				int[] rainbow = {0xFFE0463F, 0xFFF7D23A, 0xFF3FD66A, 0xFF3A8FE0};
+				for (int k = 0; k < 4; k++) Draw.circle(g, cx + (k % 2 == 0 ? -4 : 4), cy + (k < 2 ? -4 : 4), r - 4.5f, rainbow[k]);
+			}
+			hit(cx - step / 2, y, step, 36, () -> Wardrobe.setPetColor(c));
+		}
+
+		float ay = y + 48;
+		Draw.round(g, x, ay, w, 44, 14, th.surface2);
+		Draw.textCentered(g, Draw.fit(Wardrobe.petAccessoryName(), Draw.SEMIBOLD, 14, w - 100), Draw.SEMIBOLD, x + w / 2, ay + 15, 14, th.text);
+		for (int d = -1; d <= 1; d += 2) {
+			int dir = d;
+			float bx = d < 0 ? x + 4 : x + w - 40, hv = anim.to("pa" + d, hover(bx, ay + 4, 36, 36), 18);
+			Draw.round(g, bx, ay + 4, 36, 36, 12, Theme.mix(th.surface2, th.surface3, hv));
+			Draw.textCentered(g, d < 0 ? "<" : ">", Draw.BOLD, bx + 18, ay + 14, 16, Theme.mix(th.muted, th.accent, hv));
+			hit(bx, ay + 4, 36, 36, () -> Wardrobe.turnPetAccessory(dir));
+		}
+
+		segments(g, th, "ps", x, y + 102, w, new String[]{"Hombro derecho", "Izquierdo"}, Wardrobe.petLeft() ? 1 : 0, i -> Wardrobe.setPetSide(i == 1));
+		segments(g, th, "pz", x, y + 156, w, Wardrobe.SIZE_NAMES, Wardrobe.petSize(), Wardrobe::setPetSize);
+	}
+
+	/** Botones pegados: solo uno está activo. */
+	private void segments(Gfx g, Theme th, String key, float x, float y, float w, String[] labels, int active, java.util.function.IntConsumer pick) {
+		Draw.round(g, x, y, w, 44, 14, th.surface2);
+		float sw = (w - 8) / labels.length;
+		for (int i = 0; i < labels.length; i++) {
+			int c = i;
+			float bx = x + 4 + sw * i, on = anim.to(key + i, active == i, 16), hv = anim.to(key + "h" + i, hover(bx, y + 4, sw, 36), 18);
+			Draw.round(g, bx, y + 4, sw, 36, 12, Theme.mix(Theme.mix(th.surface2, th.surface3, hv), th.accent, on));
+			Draw.textCentered(g, labels[i], Draw.SEMIBOLD, bx + sw / 2, y + 16, 13, Theme.mix(th.muted, th.onAccent, on));
+			hit(bx, y + 4, sw, 36, () -> pick.accept(c));
+		}
 	}
 
 	/** Parte un texto en renglones que quepan en max. */

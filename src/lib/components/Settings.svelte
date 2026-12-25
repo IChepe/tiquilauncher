@@ -95,7 +95,7 @@
     <div class="anim">
       <div class="who">
         <strong>{t("Cosméticos de TiquiLauncher en el juego")}</strong>
-        <small>{t("Instala el mod TiquiCapes en tus instancias con mods (Fabric, Quilt, NeoForge y Forge) para ver las capas, alas y sombreros de los jugadores que usan TiquiLauncher. Las instancias de TiquiClient ya los traen.")}</small>
+        <small>{t("Instala el mod TiquiCapes en tus instancias con mods (Fabric, Quilt, NeoForge y Forge) para ver las capas, alas, sombreros y mascotas de los jugadores que usan TiquiLauncher. Las instancias de TiquiClient ya los traen.")}</small>
       </div>
       <button class="switch" class:on={app.settings.capes} role="switch" aria-checked={app.settings.capes} aria-label={t("Capas de TiquiLauncher")} onclick={() => app.setCapes(!app.settings.capes)}></button>
     </div>

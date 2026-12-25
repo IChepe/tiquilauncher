@@ -79,6 +79,21 @@ export type TiquiHat = {
   dataUrl: string;
 };
 /** Caras del sombrero que brillan o se mueven juntas (ver cloudflare/capes/scripts/sombreros/motor.mjs). */
+/** Mascota, color o accesorio del catálogo. */
+export type PetItem = { id: string; name: string; nameEn: string; collection: string; rev: string; muestra: string; dataUrl: string };
+export type PetCatalog = { pets: PetItem[]; colors: PetItem[]; accessories: PetItem[] };
+/** [propiedad, onda, amplitud, ms, fase, estado] (ver cloudflare/capes/scripts/mascotas/motor.mjs) */
+export type PetChannel = [string, string, number, number, number?, number?];
+export type PetModelData = {
+  model: {
+    id: string; w: number; h: number; colores?: number; s?: number; x?: number; alto?: number; lugar?: string;
+    huesos: { n: string; padre: number; p: [number, number, number]; r?: [number, number, number]; ch?: PetChannel[] }[];
+    anclas?: Record<string, { b: number; p: [number, number, number]; s: number }>;
+    parts: { b: number; glow?: boolean; q: number[] }[];
+  };
+  texture: string;
+};
+
 export type HatPart = {
   glow: boolean;
   anim?: { t: "spin" | "swing" | "bob"; axis: "x" | "y" | "z"; p: [number, number, number]; ms: number; amp: number; phase: number };
@@ -186,6 +201,10 @@ export const api = {
   wingsCatalog: () => invoke<TiquiWing[]>("wings_catalog"),
   wingsCurrent: () => invoke<string | null>("wings_current"),
   wingsSet: (wings: string | null) => invoke<string | null>("wings_set", { wings }),
+  petsCatalog: () => invoke<PetCatalog>("pets_catalog"),
+  petsModel: (id: string, accessory = false) => invoke<PetModelData>("pets_model", { id, accessory }),
+  petsCurrent: () => invoke<string | null>("pets_current"),
+  petsSet: (pet: string | null) => invoke<string | null>("pets_set", { pet }),
   hatsCatalog: () => invoke<TiquiHat[]>("hats_catalog"),
   hatsModel: (id: string) => invoke<HatModelData>("hats_model", { id }),
   hatsCurrent: () => invoke<string | null>("hats_current"),

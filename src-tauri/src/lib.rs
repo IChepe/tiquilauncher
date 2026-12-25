@@ -336,6 +336,27 @@ async fn wings_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, wings:
 }
 
 #[tauri::command]
+async fn pets_catalog() -> CmdResult<capes::PetCatalog> {
+    capes::pet_catalog().await.map_err(err)
+}
+
+#[tauri::command]
+async fn pets_model(id: String, accessory: bool) -> CmdResult<capes::HatModel> {
+    capes::pet_model(&id, accessory).await.map_err(err)
+}
+
+#[tauri::command]
+async fn pets_current(app: AppHandle) -> CmdResult<Option<String>> {
+    let Some(acc) = auth::saved_account(&root(&app)?) else { return Ok(None) };
+    capes::current_pet(&acc.uuid).await.map_err(err)
+}
+
+#[tauri::command]
+async fn pets_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, pet: Option<String>) -> CmdResult<Option<String>> {
+    capes::set_pet(&auth_state, &root(&app)?, pet).await.map_err(err)
+}
+
+#[tauri::command]
 async fn hats_catalog() -> CmdResult<Vec<capes::Hat>> {
     capes::hat_catalog().await.map_err(err)
 }
@@ -571,6 +592,10 @@ pub fn run() {
             wings_catalog,
             wings_current,
             wings_set,
+            pets_catalog,
+            pets_model,
+            pets_current,
+            pets_set,
             hats_catalog,
             hats_model,
             hats_current,

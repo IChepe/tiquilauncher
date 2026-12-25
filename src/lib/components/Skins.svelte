@@ -3,12 +3,13 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { app } from "$lib/state.svelte";
-  import { api, type LibrarySkin, type SkinProfile, type TiquiCape, type TiquiHat, type TiquiWing } from "$lib/api";
+  import { api, type LibrarySkin, type SkinProfile, type TiquiCape, type PetCatalog, type PetItem, type TiquiHat, type TiquiWing } from "$lib/api";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import SkinThumb from "./SkinThumb.svelte";
   import SkinViewer from "./SkinViewer.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
+  import { parsePet, petValue, type PetStyle } from "$lib/pets3d";
 
   let profile = $state<SkinProfile | null>(null);
   let library = $state<LibrarySkin[]>([]);
@@ -108,6 +109,53 @@
     }
   }
 
+  // Mascotas: se eligen y se personalizan aquí; la vista previa cambia al instante.
+  let petCatalog = $state<PetCatalog | null>(null);
+  let myPet = $state<string | null>(null);
+  let petsError = $state<string | null>(null);
+  let petSaving = $state(false);
+  let petDraft = $state<PetStyle | null>(null);
+  let petSearch = $state("");
+  const petName = (p: PetItem) => (i18n.lang === "en" && p.nameEn ? p.nameEn : p.name);
+  const mine = $derived(petCatalog ? parsePet(myPet, petCatalog.colors) : null);
+  const shownPet = $derived(petDraft ?? mine);
+  const petInfo = $derived(petCatalog?.pets.find((p) => p.id === petDraft?.id) ?? null);
+  const petChanged = $derived(petDraft !== null && petCatalog !== null && petValue(petDraft, petCatalog.colors) !== myPet);
+  const petCollections = $derived.by(() => {
+    const groups = new Map<string, PetItem[]>(), q = petSearch.trim().toLowerCase();
+    for (const p of petCatalog?.pets ?? []) if (!q || `${p.name} ${p.nameEn} ${p.collection}`.toLowerCase().includes(q)) groups.set(p.collection, [...(groups.get(p.collection) ?? []), p]);
+    return [...groups];
+  });
+  const PET_SIZES = [["chica", "Chica"], ["normal", "Normal"], ["grande", "Grande"]] as const;
+
+  async function loadPets() {
+    petsError = null;
+    try {
+      [petCatalog, myPet] = await Promise.all([api.petsCatalog(), api.petsCurrent()]);
+    } catch (e) {
+      petsError = String(e);
+    }
+  }
+
+  /** Abre el editor con esta mascota, con el estilo que ya tenías. */
+  function pickPet(id: string) {
+    const from = petDraft ?? mine;
+    petDraft = from ? { ...from, id } : { id, color: 0, acc: null, left: false, size: "normal" };
+  }
+
+  async function choosePet(value: string | null) {
+    petSaving = true;
+    try {
+      myPet = await api.petsSet(value);
+      petDraft = null;
+      app.notify("ok", value ? t("¡Tu mascota ya va en tu hombro! La verán los jugadores que usan TiquiLauncher.") : t("Mascota guardada en casa."));
+    } catch (e) {
+      app.notify("error", String(e));
+    } finally {
+      petSaving = false;
+    }
+  }
+
   // Sombreros de TiquiLauncher (los dibujan TiquiClient y, en las demás instancias, el mod TiquiCapes)
   let tiquiHats = $state<TiquiHat[]>([]);
   let myHat = $state<string | null>(null);
@@ -175,7 +223,8 @@
       load();
       loadCapes();
       loadWings();
-      loadHats();
+      loadPets();
+    loadHats();
     }
     else loading = false;
   });
@@ -298,7 +347,7 @@
   <section class="skins">
     <div class="stage card">
       <div class="glow" aria-hidden="true"></div>
-      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={shownCape?.dataUrl ?? activeCape?.dataUrl ?? null} {capeAnim} wings={shownWings} hat={previewHat ?? myHat} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
+      <SkinViewer skin={profile.skin?.dataUrl ?? null} cape={shownCape?.dataUrl ?? activeCape?.dataUrl ?? null} {capeAnim} wings={shownWings} hat={previewHat ?? myHat} pet={shownPet} model={profile.skin?.variant ?? "classic"} width={320} height={440} />
       <div class="nameplate">
         <strong>{profile.name}</strong>
         <small>{profile.skin?.variant === "slim" ? t("Modelo delgado (Alex)") : t("Modelo clásico (Steve)")}</small>
@@ -350,6 +399,85 @@
               </button>
             {/each}
           </div>
+        {/if}
+      </div>
+
+      <div class="card block hats">
+        <h2>{t("Mascotas")} <span class="new pets">{t("Pet Update")}</span></h2>
+        <p class="muted">
+          {t("150 mascotas que van en tu hombro: respiran, parpadean y miran a su alrededor. Elige una y personalízala. Las ven los jugadores que usan TiquiLauncher, con TiquiClient o con Fabric, Quilt, Forge y NeoForge.")}
+          {t("Gratis para todos.")}
+        </p>
+        {#if petsError}
+          <div class="row">
+            <span class="muted">{t("No se pudieron cargar las mascotas.")}</span>
+            <button class="btn" onclick={loadPets}><Icon name="refresh" size={16} /> {t("Reintentar")}</button>
+          </div>
+        {:else if !petCatalog}
+          <div class="row"><span class="spinner"></span></div>
+        {:else}
+          {#if petDraft && petInfo}
+            <div class="pet-editor">
+              <div class="pet-head">
+                <img src={petInfo.dataUrl} alt="" width="64" height="64" />
+                <div><strong>{petName(petInfo)}</strong><small>{t(petInfo.collection)}</small></div>
+                <button class="btn" disabled={petSaving} onclick={() => (petDraft = null)}>{t("Cancelar")}</button>
+                <button class="btn primary" disabled={petSaving || !petChanged} onclick={() => petDraft && petCatalog && choosePet(petValue(petDraft, petCatalog.colors))}>
+                  {#if petSaving}<span class="spinner"></span>{:else}<Icon name="check" size={16} />{/if} {t("Llevarla")}
+                </button>
+              </div>
+              <div class="pet-row">
+                <span>{t("Color")}</span>
+                <div class="swatches">
+                  {#each petCatalog.colors as c, i (c.id)}
+                    <button class="swatch" class:on={petDraft.color === i} class:rainbow={c.muestra === "arcoiris"} style:--c={c.muestra} title={petName(c)} aria-label={petName(c)} onclick={() => petDraft && (petDraft.color = i)}></button>
+                  {/each}
+                </div>
+              </div>
+              <div class="pet-row">
+                <span>{t("Accesorio")}</span>
+                <div class="accs">
+                  <button class="acc" class:on={!petDraft.acc} title={t("Sin accesorio")} aria-label={t("Sin accesorio")} onclick={() => petDraft && (petDraft.acc = null)}><Icon name="x" size={16} /></button>
+                  {#each petCatalog.accessories as a (a.id)}
+                    <button class="acc" class:on={petDraft.acc === a.id} title={petName(a)} aria-label={petName(a)} onclick={() => petDraft && (petDraft.acc = a.id)}><img src={a.dataUrl} alt="" width="40" height="40" /></button>
+                  {/each}
+                </div>
+              </div>
+              <div class="pet-row two">
+                <span>{t("Hombro")}</span>
+                <div class="seg">
+                  <button class:on={!petDraft.left} onclick={() => petDraft && (petDraft.left = false)}>{t("Derecho")}</button>
+                  <button class:on={petDraft.left} onclick={() => petDraft && (petDraft.left = true)}>{t("Izquierdo")}</button>
+                </div>
+                <span>{t("Tamaño")}</span>
+                <div class="seg">
+                  {#each PET_SIZES as [id, name] (id)}
+                    <button class:on={petDraft.size === id} onclick={() => petDraft && (petDraft.size = id)}>{t(name)}</button>
+                  {/each}
+                </div>
+              </div>
+            </div>
+          {/if}
+          <input class="pet-search" bind:value={petSearch} placeholder={t("Buscar mascota…")} spellcheck="false" />
+          <div class="capes">
+            <button class="cape" class:on={!myPet} disabled={petSaving} onclick={() => { petDraft = null; if (myPet) choosePet(null); }}>
+              <div class="cape-img none"><Icon name="x" size={18} /></div>
+              <span>{t("Ninguna")}</span>
+            </button>
+          </div>
+          {#each petCollections as [name, list] (name)}
+            <h3 class="collection">{t(name)} <small>{list.length}</small></h3>
+            <div class="capes">
+              {#each list as p (p.id)}
+                <button class="cape hat" class:on={mine?.id === p.id} class:viewing={petDraft?.id === p.id} title={petName(p)} disabled={petSaving} onclick={() => pickPet(p.id)}>
+                  <img src={p.dataUrl} alt="" width="96" height="96" loading="lazy" />
+                  <span>{petName(p)}</span>
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <p class="muted">{t("Ninguna mascota se llama así.")}</p>
+          {/each}
         {/if}
       </div>
 
@@ -771,6 +899,97 @@
   }
   .cape.hat {
     width: 112px;
+  }
+  .new.pets {
+    color: #fff;
+    background: linear-gradient(90deg, #ff7a3c, #e84f9a);
+  }
+  .pet-editor {
+    position: sticky;
+    top: 8px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    margin: 12px 0;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--accent);
+  }
+  .pet-head,
+  .pet-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pet-head > div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .pet-head small,
+  .pet-row > span {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .pet-row > span {
+    min-width: 74px;
+  }
+  .swatches,
+  .accs,
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .swatch {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 3px solid var(--surface-2);
+    outline: 2px solid transparent;
+    background: var(--c);
+    cursor: pointer;
+  }
+  .swatch.rainbow {
+    background: conic-gradient(#e0463f, #f7d23a, #3fd66a, #3a8fe0, #b04fe0, #e0463f);
+  }
+  .swatch.on {
+    outline-color: var(--accent);
+  }
+  .acc {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: color-mix(in srgb, var(--text) 16%, var(--surface));
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .acc.on {
+    border-color: var(--accent);
+  }
+  .seg button {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .seg button.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .pet-search {
+    width: 100%;
+    margin: 4px 0 12px;
   }
   .new.xmas {
     color: #fff;

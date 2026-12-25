@@ -1,5 +1,6 @@
 package cr.tiquilauncher.capes.mixin;
 
+import cr.tiquilauncher.capes.Mascota;
 import cr.tiquilauncher.capes.Sombrero;
 import cr.tiquilauncher.capes.Alas;
 import cr.tiquilauncher.capes.EstadoJugador;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Agrega las alas y el sombrero al dibujo de los jugadores y les pasa lo que necesitan saber de cada uno. */
+/** Agrega las alas, el sombrero y la mascota al dibujo de los jugadores y les pasa lo que necesitan saber de cada uno. */
 @Mixin(AvatarRenderer.class)
 public abstract class JugadorMixin {
 	@SuppressWarnings({"unchecked", "rawtypes"})
@@ -21,6 +22,7 @@ public abstract class JugadorMixin {
 	private void tiquicapes$wings(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
 		((CapasAccessor) this).tiquicapes$addLayer(new Alas((AvatarRenderer) (Object) this));
 		((CapasAccessor) this).tiquicapes$addLayer(new Sombrero((AvatarRenderer) (Object) this));
+		((CapasAccessor) this).tiquicapes$addLayer(new Mascota((AvatarRenderer) (Object) this));
 	}
 
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
