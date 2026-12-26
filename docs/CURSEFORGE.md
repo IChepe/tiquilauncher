@@ -49,5 +49,5 @@ compilado así**: la key quedaría dentro del ejecutable.
 
 - Algunos autores de CurseForge **no permiten** descargar sus archivos desde
   launchers. TiquiLauncher lo avisa y muestra el enlace para descargarlos a mano.
-- Los modpacks de **Forge/NeoForge** todavía no son compatibles: el launcher solo
-  muestra e instala los de Fabric y Quilt.
+- Se pueden instalar modpacks de **Fabric, Quilt, Forge y NeoForge**. Los que usan otro
+  motor no se muestran.
