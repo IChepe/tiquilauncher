@@ -132,6 +132,26 @@ export type TiquiWing = {
   /** Fotogramas uno debajo de otro; en cada fila, las capas una al lado de la otra. */
   dataUrl: string;
 };
+/** Streamer con cosméticos exclusivos, que se reclaman mientras transmite. */
+export type Partner = {
+  id: string;
+  name: string;
+  /** Canal de Twitch. */
+  twitch: string;
+  /** "#rrggbb", o vacío. */
+  color: string;
+  /** Se puede reclamar ahora. */
+  live: boolean;
+  /** Todavía no se estrena: solo hay siluetas. */
+  soon?: boolean;
+  /** Regalos del staff: solo se le enseñan a quien los tiene. */
+  staff?: boolean;
+  silhouettes?: { kind: "pet" | "hat" | "wings" | "cape"; dataUrl: string }[];
+  capes: TiquiCape[];
+  wings: TiquiWing[];
+  hats: TiquiHat[];
+  pets: PetItem[];
+};
 export type LibrarySkin = { id: string; name: string; variant: "classic" | "slim"; added: number; dataUrl: string };
 
 export type ContentKind = "mod" | "modpack" | "resourcepack" | "shader" | "datapack";
@@ -209,6 +229,10 @@ export const api = {
   hatsModel: (id: string) => invoke<HatModelData>("hats_model", { id }),
   hatsCurrent: () => invoke<string | null>("hats_current"),
   hatsSet: (hat: string | null) => invoke<string | null>("hats_set", { hat }),
+  partnersList: () => invoke<Partner[]>("partners_list"),
+  /** Exclusivos ya reclamados: "hat:id", "pet:id", "wings:id" o "cape:id". */
+  partnersClaims: () => invoke<string[]>("partners_claims"),
+  partnersClaim: (partner: string) => invoke<string[]>("partners_claim", { partner }),
   capesVersions: () => invoke<string[]>("capes_versions"),
   tiquiclientVersions: () => invoke<string[]>("tiquiclient_versions"),
   namemcOpen: () => invoke<void>("namemc_open"),

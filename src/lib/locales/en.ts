@@ -433,6 +433,30 @@ const en: Record<string, string> = {
   "Costa Rica: cielo": "Costa Rica: sky",
   "Costa Rica: ríos y ranas": "Costa Rica: rivers and frogs",
   "Costa Rica: bichos y mar": "Costa Rica: bugs and sea",
+
+  // ---------- Partners ----------
+  "Partner de TiquiLauncher": "TiquiLauncher partner",
+  "Staff de TiquiLauncher": "TiquiLauncher staff",
+  "Gracias por hacer TiquiLauncher": "Thank you for making TiquiLauncher",
+  "Exclusivo del equipo. Toca uno para verlo y ponértelo.": "Only for the team. Tap one to see it and wear it.",
+  "PRÓXIMAMENTE": "COMING SOON",
+  "Próximamente": "Coming soon",
+  "Algo se está preparando… Se revelan cuando {name} los estrene en su directo, y ahí los podrás reclamar gratis.": "Something is on the way… They're revealed when {name} premieres them live, and that's when you can claim them for free.",
+  "EN VIVO": "LIVE",
+  "¡Son tuyos para siempre! Toca uno para verlo y ponértelo.": "They're yours forever! Click one to see it and wear it.",
+  "Reclama gratis sus cosméticos exclusivos mientras dure el directo. Te los quedas para siempre.": "Claim their exclusive cosmetics for free while the stream lasts. You keep them forever.",
+  "Sus cosméticos exclusivos se reclaman gratis cuando está en vivo. Mientras tanto, puedes verlos en 3D.": "Their exclusive cosmetics can be claimed for free while they're live. Until then, you can see them in 3D.",
+  "Es tuyo": "It's yours",
+  "Ponerme {name}": "Wear {name}",
+  "Reclamar gratis": "Claim for free",
+  "Ver directo": "Watch stream",
+  "Ver canal": "View channel",
+  "Colaboración con {name}. No hace falta seguir ni suscribirse.": "Collaboration with {name}. No need to follow or subscribe.",
+  "¡Los cosméticos de {name} ya son tuyos! Toca uno para ponértelo.": "{name}'s cosmetics are yours! Click one to wear it.",
+  "Mascota": "Pet",
+  "Sombrero": "Hat",
+  "Alas": "Wings",
+  "Capa": "Cape",
 };
 
 export default en;

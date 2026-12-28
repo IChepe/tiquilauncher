@@ -568,6 +568,137 @@ pub async fn set_pet(state: &auth::AuthState, root: &Path, pet: Option<String>) 
     Ok(v["pet"].as_str().map(str::to_string))
 }
 
+// ---------- Partners ----------
+// Streamers con cosméticos exclusivos. Se reclaman mientras transmiten y quien los reclamó los
+// conserva; todo lo decide el servidor (cloudflare/capes/src/campanas.js).
+
+/// Cosmético que todavía no se revela: el servidor solo dice de qué tipo es.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Silhouette {
+    /// "pet", "hat", "wings" o "cape".
+    pub kind: String,
+    #[serde(default)]
+    pub data_url: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Partner {
+    pub id: String,
+    pub name: String,
+    /// Canal de Twitch.
+    pub twitch: String,
+    /// Color de su sección ("#rrggbb").
+    #[serde(default)]
+    pub color: String,
+    /// Se puede reclamar ahora.
+    #[serde(default)]
+    pub live: bool,
+    /// Todavía no se estrena: solo trae siluetas.
+    #[serde(default)]
+    pub soon: bool,
+    /// Regalos del staff: solo se le enseñan a quien los tiene.
+    #[serde(default)]
+    pub staff: bool,
+    #[serde(default)]
+    pub silhouettes: Vec<Silhouette>,
+    #[serde(default)]
+    pub capes: Vec<Cape>,
+    #[serde(default)]
+    pub wings: Vec<Wing>,
+    #[serde(default)]
+    pub hats: Vec<Hat>,
+    #[serde(default)]
+    pub pets: Vec<PetItem>,
+}
+
+/// Mensaje que se firma para reclamar (debe coincidir con cloudflare/capes/src/index.js).
+fn claim_message(uuid: &str, ts: i64, partner: Option<&str>) -> String {
+    format!("tiquiclaim:{uuid}:{ts}:{}", partner.unwrap_or(""))
+}
+
+/// Lo que viene del servidor va a un enlace y a un color de la interfaz: solo se acepta lo esperado.
+fn valid_partner(p: &Partner) -> bool {
+    valid_id(&p.id) && (1..=25).contains(&p.twitch.len()) && p.twitch.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
+fn valid_color(c: &str) -> bool {
+    c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Imagen de un exclusivo como data URL; se descarga una sola vez por sesión.
+async fn exclusive_image(path: String) -> Result<String> {
+    static C: OnceLock<Mutex<std::collections::HashMap<String, String>>> = OnceLock::new();
+    let cache = C.get_or_init(Default::default);
+    if let Some(u) = cache.lock().await.get(&path) {
+        return Ok(u.clone());
+    }
+    let bytes = http().get(url(&path)).send().await?.error_for_status()?.bytes().await?;
+    let out = crate::skins::data_url(&bytes);
+    cache.lock().await.insert(path, out.clone());
+    Ok(out)
+}
+
+/// Partners con sus exclusivos. No se guarda en memoria: "live" cambia cuando empieza o termina el directo.
+pub async fn partners() -> Result<Vec<Partner>> {
+    let res = http().get(url("/v1/partners")).send().await?;
+    if res.status() == 404 {
+        return Ok(vec![]); // servidor sin campañas
+    }
+    let mut out: Vec<Partner> = res
+        .error_for_status()
+        .context(crate::i18n::t("No se pudieron cargar los partners", "Couldn't load the partners"))?
+        .json()
+        .await?;
+    out.retain(valid_partner);
+    for p in &mut out {
+        if !valid_color(&p.color) {
+            p.color = String::new();
+        }
+        p.capes.retain(|c| valid_id(&c.id) && (1..=16).contains(&c.scale));
+        p.wings.retain(|w| valid_id(&w.id) && w.w <= 128 && w.h <= 128);
+        p.hats.retain(|h| valid_id(&h.id));
+        p.pets.retain(|h| valid_id(&h.id));
+        // Si falla una imagen se ve el cuadro vacío, pero la sección sigue funcionando.
+        p.silhouettes.truncate(24);
+        for (i, s) in p.silhouettes.iter_mut().enumerate() {
+            s.data_url = exclusive_image(format!("/v1/partners/{}/{i}.png", p.id)).await.unwrap_or_default();
+        }
+        for c in &mut p.capes {
+            c.data_url = exclusive_image(format!("/v1/capes/{}.hd.png", c.id)).await.unwrap_or_default();
+        }
+        for w in &mut p.wings {
+            w.data_url = exclusive_image(format!("/v1/wings/{}.png", w.id)).await.unwrap_or_default();
+        }
+        for h in &mut p.hats {
+            h.data_url = exclusive_image(format!("/v1/hats/{}.mini.png", h.id)).await.unwrap_or_default();
+        }
+        for h in &mut p.pets {
+            h.data_url = exclusive_image(format!("/v1/pets/{}.mini.png", h.id)).await.unwrap_or_default();
+        }
+    }
+    Ok(out)
+}
+
+/// Exclusivos que ya reclamó la cuenta: "hat:id", "pet:id", "wings:id" o "cape:id".
+pub async fn claims(uuid: &str) -> Result<Vec<String>> {
+    let uuid = uuid.replace('-', "");
+    let res = http().get(url(&format!("/v1/players/{uuid}/claims"))).send().await?;
+    if res.status() == 404 {
+        return Ok(vec![]);
+    }
+    Ok(res.error_for_status()?.json().await?)
+}
+
+/// Reclama los exclusivos de un partner para la cuenta con sesión iniciada.
+pub async fn claim(state: &auth::AuthState, root: &Path, partner: String) -> Result<Vec<String>> {
+    if !valid_id(&partner) {
+        bail!(crate::i18n::t("Partner inválido", "Invalid partner"));
+    }
+    let v = signed_put(state, root, "claim", Some(&partner), claim_message).await?;
+    Ok(serde_json::from_value(v["items"].clone()).unwrap_or_default())
+}
+
 /// Jar del mod para esta versión de Minecraft y este motor. Desde la 26 un jar sirve para toda su
 /// familia (26.4 → 26.4.x); antes, solo para la versión exacta (1.21.1 no es 1.21.11).
 fn jar_for(version: &str, loader: &str) -> Option<&'static [u8]> {
@@ -633,6 +764,28 @@ mod tests {
         assert_eq!(wings_message("abc", 1, Some("fuego")), "tiquiwings:abc:1:fuego");
         assert_eq!(hat_message("abc", 1, Some("arbol")), "tiquihat:abc:1:arbol");
         assert_eq!(pet_message("abc", 1, Some("danta:natural:-:d:normal")), "tiquipet:abc:1:danta:natural:-:d:normal");
+    }
+
+    #[test]
+    fn partners() {
+        assert_eq!(claim_message("abc", 1, Some("demo")), "tiquiclaim:abc:1:demo");
+        // Tal como lo manda el servidor: sin imágenes y con campos de más o de menos.
+        let p: Partner = serde_json::from_value(json!({
+            "id": "demo", "name": "Demo", "twitch": "Canal_Demo", "color": "#ff4fc3", "live": true, "capes": [],
+            "hats": [{ "id": "x_gorro", "name": "Gorro", "nameEn": "Hat", "rev": "r1" }],
+            "pets": [{ "id": "x_pet", "name": "Mascota", "otro": 1 }]
+        }))
+        .unwrap();
+        assert!(valid_partner(&p) && p.live && p.hats[0].name_en == "Hat" && p.wings.is_empty());
+        // Uno que todavía no se estrena.
+        let s: Partner = serde_json::from_value(json!({
+            "id": "s", "name": "S", "twitch": "s", "soon": true, "silhouettes": [{ "kind": "hat" }]
+        }))
+        .unwrap();
+        assert!(s.soon && !s.staff && s.silhouettes[0].kind == "hat" && !p.soon);
+        let con = |twitch: &str| valid_partner(&Partner { twitch: twitch.into(), ..p.clone() });
+        assert!(con("a_1") && !con("") && !con("x/../y") && !con("a?b") && !con(&"x".repeat(26)));
+        assert!(valid_color("#a0B1c2") && !valid_color("red") && !valid_color("#12345;") && !valid_color("#ñ1234"));
     }
 
     #[test]

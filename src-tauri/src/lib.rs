@@ -378,6 +378,22 @@ async fn hats_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, hat: Op
 }
 
 #[tauri::command]
+async fn partners_list() -> CmdResult<Vec<capes::Partner>> {
+    capes::partners().await.map_err(err)
+}
+
+#[tauri::command]
+async fn partners_claims(app: AppHandle) -> CmdResult<Vec<String>> {
+    let Some(acc) = auth::saved_account(&root(&app)?) else { return Ok(vec![]) };
+    capes::claims(&acc.uuid).await.map_err(err)
+}
+
+#[tauri::command]
+async fn partners_claim(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, partner: String) -> CmdResult<Vec<String>> {
+    capes::claim(&auth_state, &root(&app)?, partner).await.map_err(err)
+}
+
+#[tauri::command]
 fn capes_versions() -> Vec<String> {
     capes::supported_versions()
 }
@@ -600,6 +616,9 @@ pub fn run() {
             hats_model,
             hats_current,
             hats_set,
+            partners_list,
+            partners_claims,
+            partners_claim,
             capes_versions,
             tiquiclient_versions,
             namemc_preview,

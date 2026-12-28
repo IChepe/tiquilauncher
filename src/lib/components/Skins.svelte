@@ -3,9 +3,10 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { app } from "$lib/state.svelte";
-  import { api, type LibrarySkin, type SkinProfile, type TiquiCape, type PetCatalog, type PetItem, type TiquiHat, type TiquiWing } from "$lib/api";
+  import { api, type LibrarySkin, type Partner, type SkinProfile, type TiquiCape, type PetCatalog, type PetItem, type TiquiHat, type TiquiWing } from "$lib/api";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
+  import Partners, { type Exclusive } from "./Partners.svelte";
   import SkinThumb from "./SkinThumb.svelte";
   import SkinViewer from "./SkinViewer.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
@@ -26,6 +27,65 @@
 
   const activeCape = $derived(profile?.capes.find((c) => c.active) ?? null);
 
+  // Partners: sus exclusivos no están en los catálogos, pero se ven en 3D igual que los demás
+  let partners = $state<Partner[]>([]);
+  let claims = $state<string[]>([]);
+  let claiming = $state(false);
+  let exclusive = $state<Exclusive | null>(null);
+  const exclusiveCapes = $derived(partners.flatMap((p) => p.capes));
+  const exclusiveWings = $derived(partners.flatMap((p) => p.wings));
+  const exclusivePets = $derived(partners.flatMap((p) => p.pets));
+  // Deja de contar como "viendo" si después se elige otra cosa del catálogo.
+  const viewing = $derived.by(() => {
+    if (!exclusive) return null;
+    const now = { cape: previewCape, wings: previewWings, hat: previewHat, pet: petDraft?.id ?? null }[exclusive.kind];
+    return now === exclusive.id ? exclusive : null;
+  });
+  const worn = $derived.by(() => [myCape && `cape:${myCape}`, myWings && `wings:${myWings}`, myHat && `hat:${myHat}`, mine && `pet:${mine.id}`].filter((x) => typeof x === "string"));
+
+  /** Si falla no se muestra nada: la sección es un extra y no debe estorbar al resto. */
+  async function loadPartners() {
+    try {
+      const list = await api.partnersList();
+      if (list.length) claims = await api.partnersClaims();
+      partners = list;
+    } catch {
+      // se intenta otra vez en el próximo minuto
+    }
+  }
+
+  function viewExclusive(x: Exclusive | null) {
+    if (viewing?.kind === "cape") previewCape = null;
+    if (viewing?.kind === "wings") previewWings = null;
+    if (viewing?.kind === "hat") previewHat = null;
+    if (viewing?.kind === "pet") petDraft = null;
+    exclusive = x;
+    if (x?.kind === "cape") previewCape = x.id;
+    if (x?.kind === "wings") previewWings = x.id;
+    if (x?.kind === "hat") previewHat = x.id;
+    if (x?.kind === "pet") pickPet(x.id);
+  }
+
+  async function wearExclusive(x: Exclusive) {
+    if (x.kind === "cape") await chooseCape(x.id);
+    else if (x.kind === "wings") await chooseWings(x.id);
+    else if (x.kind === "hat") await chooseHat(x.id);
+    else if (petDraft && petCatalog) await choosePet(petValue(petDraft, petCatalog.colors));
+  }
+
+  async function claimFrom(p: Partner) {
+    claiming = true;
+    try {
+      claims = [...new Set([...claims, ...(await api.partnersClaim(p.id))])];
+      app.notify("ok", t("¡Los cosméticos de {name} ya son tuyos! Toca uno para ponértelo.", { name: p.name }));
+    } catch (e) {
+      app.notify("error", String(e));
+      loadPartners(); // quizá acaba de terminar el directo
+    } finally {
+      claiming = false;
+    }
+  }
+
   // Capas de TiquiLauncher (servidor propio; en el juego las dibuja el mod TiquiCapes)
   let tiquiCapes = $state<TiquiCape[]>([]);
   let myCape = $state<string | null>(null);
@@ -34,7 +94,7 @@
   let capeSaving = $state(false);
   // Capa que se está viendo en 3D antes de ponérsela (null = la que uno tiene)
   let previewCape = $state<string | null>(null);
-  const shownCape = $derived(tiquiCapes.find((c) => c.id === (previewCape ?? myCape)) ?? null);
+  const shownCape = $derived([...tiquiCapes, ...exclusiveCapes].find((c) => c.id === (previewCape ?? myCape)) ?? null);
   const previewing = $derived(tiquiCapes.find((c) => c.id === previewCape) ?? null);
   // Colecciones en el orden del catálogo
   const collections = $derived.by(() => {
@@ -74,7 +134,7 @@
   let wingsError = $state<string | null>(null);
   let wingsSaving = $state(false);
   let previewWings = $state<string | null>(null);
-  const shownWings = $derived(tiquiWings.find((w) => w.id === (previewWings ?? myWings)) ?? null);
+  const shownWings = $derived([...tiquiWings, ...exclusiveWings].find((w) => w.id === (previewWings ?? myWings)) ?? null);
   const previewingWings = $derived(tiquiWings.find((w) => w.id === previewWings) ?? null);
   /** background-position (en %) que muestra la capa de profundidad n de unas alas; fuera de rango, nada. */
   const layerPos = (w: TiquiWing, n: number) => (w.layers > 1 ? (n / (w.layers - 1)) * 100 : 500);
@@ -119,7 +179,8 @@
   const petName = (p: PetItem) => (i18n.lang === "en" && p.nameEn ? p.nameEn : p.name);
   const mine = $derived(petCatalog ? parsePet(myPet, petCatalog.colors) : null);
   const shownPet = $derived(petDraft ?? mine);
-  const petInfo = $derived(petCatalog?.pets.find((p) => p.id === petDraft?.id) ?? null);
+  // Una exclusiva sin reclamar se puede ver, pero no personalizar.
+  const petInfo = $derived([...(petCatalog?.pets ?? []), ...exclusivePets.filter((p) => claims.includes(`pet:${p.id}`))].find((p) => p.id === petDraft?.id) ?? null);
   const petChanged = $derived(petDraft !== null && petCatalog !== null && petValue(petDraft, petCatalog.colors) !== myPet);
   const petCollections = $derived.by(() => {
     const groups = new Map<string, PetItem[]>(), q = petSearch.trim().toLowerCase();
@@ -224,9 +285,13 @@
       loadCapes();
       loadWings();
       loadPets();
-    loadHats();
+      loadHats();
+      loadPartners();
+      // Mientras esta pantalla está a la vista, avisa si un partner empieza o termina su directo.
+      const reloj = setInterval(() => document.hidden || loadPartners(), 60_000);
+      return () => clearInterval(reloj);
     }
-    else loading = false;
+    loading = false;
   });
 
   async function run(task: () => Promise<SkinProfile>, ok: string) {
@@ -355,6 +420,16 @@
     </div>
 
     <div class="side">
+      <Partners
+        {partners}
+        {claims}
+        {viewing}
+        {worn}
+        busy={claiming || capeSaving || wingsSaving || hatSaving || petSaving}
+        onview={viewExclusive}
+        onwear={wearExclusive}
+        onclaim={claimFrom}
+      />
       <div class="card block">
         <h2>{t("Tu skin")}</h2>
         <p class="muted">{t("Sube un PNG de 64×64 desde tu PC.")}</p>

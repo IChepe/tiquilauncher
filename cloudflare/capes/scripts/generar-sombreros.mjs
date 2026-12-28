@@ -13,7 +13,8 @@ import { HATS } from "./sombreros/navidad.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "public", "v1", "hats");
 mkdirSync(out, { recursive: true });
-for (const f of readdirSync(out)) if (/^[a-z0-9_]+(\.mini)?\.(json|png)$/.test(f)) rmSync(join(out, f));
+// Los exclusivos (x_…) no se tocan: los hace generar-exclusivos.mjs.
+for (const f of readdirSync(out)) if (/^(?!x_)[a-z0-9_]+(\.mini)?\.(json|png)$/.test(f)) rmSync(join(out, f));
 
 // Maniquí de las miniaturas (dibujo propio, no es una skin de Mojang).
 const doll = new Hat("maniqui");

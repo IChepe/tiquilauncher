@@ -6,6 +6,9 @@ workers_dev = true
 # ImÃ¡genes de las capas (las genera scripts/generar-capas.mjs).
 [assets]
 directory = "./public"
+binding = "ASSETS"
+# Los exclusivos pasan por el código: los de un partner oculto no se entregan hasta que se revelan.
+run_worker_first = ["/v1/capes/x_*", "/v1/wings/x_*", "/v1/hats/x_*", "/v1/pets/x_*", "/v1/partners/*"]
 
 # Base de datos con la capa elegida por cada jugador (ver schema.sql).
 [[d1_databases]]
@@ -15,3 +18,8 @@ database_id = "a5699e85-8d04-47be-a23f-d9f54eb7fd79"
 
 # El secreto para los desafÃ­os NO va aquÃ­:
 #   npx wrangler secret put CAPES_SECRET
+
+# Cada minuto cierra las campañas de los partners que dejaron de transmitir (ver src/campanas.js).
+# Secretos: TWITCH_ID, TWITCH_SECRET y CAMPAIGN_KEY (la misma clave que usa TiquiBot).
+[triggers]
+crons = ["* * * * *"]
