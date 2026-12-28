@@ -35,7 +35,7 @@
     const parts = [sel.loader === "vanilla" ? "Vanilla" : sel.client ? instanceKind(sel) : `${instanceKind(sel)} ${(sel.loaderVersion ?? "").split(".").slice(0, 2).join(".")}`.trim()];
     if (modCount !== null) parts.push(modCount === 1 ? t("1 mod") : t("{n} mods", { n: modCount }));
     else parts.push(sel.version);
-    parts.push(`${Math.round(app.settings.ramMb / 1024)} GB RAM`);
+    parts.push(`${Math.round((sel.ramMb ?? app.settings.ramMb) / 1024)} GB RAM`);
     return parts.join(" · ");
   });
 

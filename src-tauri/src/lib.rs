@@ -69,6 +69,13 @@ async fn get_versions(app: AppHandle, snapshots: bool) -> CmdResult<Vec<Manifest
         .collect())
 }
 
+/// Versiones de Minecraft disponibles para un cargador de mods.
+#[tauri::command]
+async fn loader_versions(app: AppHandle, loader: String) -> CmdResult<Vec<String>> {
+    let all: Vec<String> = launch::load_manifest(&root(&app)?).await.map_err(err)?.versions.into_iter().map(|v| v.id).collect();
+    loader::supported_versions(&loader, &all).await.map_err(err)
+}
+
 #[tauri::command]
 fn list_instances(app: AppHandle) -> CmdResult<Vec<Instance>> {
     instances::list(&root(&app)?).map_err(err)
@@ -166,6 +173,12 @@ fn set_instance_icon(app: AppHandle, id: String, data: Option<String>) -> CmdRes
     Ok(inst)
 }
 
+/// Memoria y Java de una instancia (None = los ajustes generales).
+#[tauri::command]
+fn set_instance_java(app: AppHandle, id: String, ram_mb: Option<u32>, java_path: Option<String>, java_args: Option<String>) -> CmdResult<Instance> {
+    instances::set_java(&root(&app)?, &id, ram_mb, java_path, java_args).map_err(err)
+}
+
 #[tauri::command]
 fn get_settings(app: AppHandle) -> CmdResult<Settings> {
     Ok(instances::load_settings(&root(&app)?))
@@ -208,8 +221,8 @@ async fn launch_instance(
     runner.set_busy(&id, true);
     let result = async {
         let root = root(&app)?;
-        let mut inst = instances::get(&root, &id).map_err(err)?;
-        let settings = instances::load_settings(&root);
+        let inst = instances::get(&root, &id).map_err(err)?;
+        let settings = instances::effective(&inst, &instances::load_settings(&root));
 
         // Solo cuentas premium: sesión de Microsoft válida con Minecraft comprado.
         // No existe modo sin cuenta (ni siquiera en desarrollo) para no promover la piratería.
@@ -224,6 +237,8 @@ async fn launch_instance(
             let _guard = runner.prepare_lock.lock().await;
             launch::prepare(&app, &root, &inst, &settings, &launch_auth).await.map_err(err)?
         };
+        // Se vuelve a leer: pudo cambiar (ícono, memoria) mientras se preparaba el juego.
+        let mut inst = instances::get(&root, &id).map_err(err)?;
         inst.last_played = Some(instances::now());
         instances::save(&root, &inst).map_err(err)?;
         launch::spawn(app.clone(), runner.clone(), id.clone(), prepared).map_err(err)
@@ -578,6 +593,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             get_versions,
+            loader_versions,
             list_instances,
             create_instance,
             delete_instance,
@@ -585,6 +601,7 @@ pub fn run() {
             game_textures,
             read_image_file,
             set_instance_icon,
+            set_instance_java,
             get_settings,
             save_settings,
             set_language,

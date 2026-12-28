@@ -5,6 +5,7 @@
   import InstanceIcon from "./InstanceIcon.svelte";
   import PlayButton from "./PlayButton.svelte";
   import IconPicker from "./IconPicker.svelte";
+  import InstanceJava from "./InstanceJava.svelte";
   import { t } from "$lib/i18n.svelte";
 
   const inst = $derived(app.detail);
@@ -19,6 +20,7 @@
   let confirmDelete = $state(false);
   let filter = $state("");
   let pickIcon = $state(false);
+  let javaOpen = $state(false);
   let exportMenu = $state(false);
 
   const visible = $derived(items.filter((i) => i.title.toLowerCase().includes(filter.toLowerCase())));
@@ -78,10 +80,12 @@
         <h1 class="h1">{inst.name}</h1>
         <div class="tags">
           <span class="tag">Minecraft {inst.version}</span>
+          {#if inst.ramMb}<span class="tag">{Math.round(inst.ramMb / 1024)} GB RAM</span>{/if}
           <span class="tag" class:loader={inst.loader !== "vanilla"}>{instanceKind(inst)} {inst.client ? "" : (inst.loaderVersion ?? "")}</span>
         </div>
       </div>
       <div class="actions">
+        <button class="btn icon" title={t("Memoria y Java")} aria-label={t("Memoria y Java")} onclick={() => (javaOpen = true)}><Icon name="sliders" /></button>
         <button class="btn icon" title={t("Abrir carpeta")} onclick={() => app.openFolder(inst.id)}><Icon name="folder" /></button>
         <div class="export">
           <button class="btn" disabled={app.exporting === inst.id} onclick={() => (exportMenu = !exportMenu)}>
@@ -150,6 +154,7 @@
       </div>
     {/if}
   </section>
+  {#if javaOpen}<InstanceJava instance={inst} onclose={() => (javaOpen = false)} />{/if}
   {#if pickIcon}<IconPicker instance={inst} onclose={() => (pickIcon = false)} />{/if}
 {/if}
 

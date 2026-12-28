@@ -27,7 +27,7 @@ class AppState {
   /** Skin elegida en la ventana de NameMC ("skin:<hash>" / "player:<nombre>"), pendiente de abrir en "Tu skin". */
   namemcPick = $state<string | null>(null);
   instances = $state<Instance[]>([]);
-  settings = $state<Settings>({ ramMb: 4096, javaPath: null, showSnapshots: false, theme: "bosque", animations: true, capes: true, playStyle: "tiqui", language: "" });
+  settings = $state<Settings>({ ramMb: 4096, javaPath: null, javaArgs: "", showSnapshots: false, theme: "bosque", animations: true, capes: true, playStyle: "tiqui", language: "" });
   info = $state({ version: "", curseforge: false });
   /** Cuenta premium. Sin ella se puede explorar el launcher, pero no jugar. */
   account = $state<Account | null>(null);

@@ -15,6 +15,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const FORGE_MAVEN: &str = "https://maven.minecraftforge.net/net/minecraftforge/forge";
+const FORGE_PROMOS: &str = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
 const NEOFORGE_MAVEN: &str = "https://maven.neoforged.net/releases/net/neoforged/neoforge";
 
 /// ¿Se instala con el instalador oficial (Forge, NeoForge)?
@@ -61,6 +62,67 @@ pub fn display_name(loader: &str) -> &str {
     }
 }
 
+/// "1.12.2" → [1, 12, 2]; None si no es una versión final (snapshots, pre, rc).
+fn release_parts(mc: &str) -> Option<Vec<u32>> {
+    mc.split('.').map(|p| p.parse().ok()).collect()
+}
+
+/// Los instaladores de Forge anteriores a la 1.12.2 no se pueden usar sin ventana.
+fn forge_installable(mc: &str) -> bool {
+    release_parts(mc).is_some_and(|v| v >= vec![1, 12, 2])
+}
+
+/// Versiones de Minecraft para las que existe de verdad cada cargador, según su propio servidor.
+/// `all` es la lista de Mojang. Se consulta una vez por sesión.
+pub async fn supported_versions(loader: &str, all: &[String]) -> Result<Vec<String>> {
+    static CACHE: std::sync::OnceLock<tokio::sync::Mutex<std::collections::HashMap<String, std::collections::HashSet<String>>>> = std::sync::OnceLock::new();
+    if loader == "vanilla" {
+        return Ok(all.to_vec());
+    }
+    let mut cache = CACHE.get_or_init(Default::default).lock().await;
+    // Forge y NeoForge: "existe" se decide contra la lista de Mojang, no contra nombres propios.
+    let known = match cache.get(loader) {
+        Some(k) => k,
+        None => {
+            let list: Vec<String> = match loader {
+                "fabric" => {
+                    let (new, old) = tokio::try_join!(game_versions("https://meta.fabricmc.net/v2"), game_versions("https://meta.legacyfabric.net/v2"))?;
+                    let new = new.into_iter().filter(|v| !is_legacy_fabric(loader, v));
+                    new.chain(old.into_iter().filter(|v| is_legacy_fabric(loader, v))).collect()
+                }
+                "quilt" => game_versions("https://meta.quiltmc.org/v3").await?,
+                "forge" => {
+                    let promos: Value = fetch_json(FORGE_PROMOS).await?;
+                    let keys = promos["promos"].as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+                    keys.iter().filter_map(|k| k.strip_suffix("-recommended").or(k.strip_suffix("-latest"))).filter(|v| forge_installable(v)).map(String::from).collect()
+                }
+                "neoforge" => neoforge_versions().await?,
+                other => bail!(tr!("Cargador no soportado: {other}", "Unsupported mod loader: {other}")),
+            };
+            if list.is_empty() {
+                bail!(tr!("Respuesta inválida de {}", "Invalid response from {}", display_name(loader)));
+            }
+            cache.entry(loader.to_string()).or_insert(list.into_iter().collect())
+        }
+    };
+    Ok(all
+        .iter()
+        .filter(|mc| match loader {
+            "neoforge" => {
+                let prefix = neoforge_prefix(mc);
+                known.iter().any(|v| v.starts_with(&prefix))
+            }
+            _ => known.contains(mc.as_str()),
+        })
+        .cloned()
+        .collect())
+}
+
+async fn game_versions(meta: &str) -> Result<Vec<String>> {
+    let list: Vec<Value> = fetch_json(&format!("{meta}/versions/game")).await?;
+    Ok(list.iter().filter_map(|v| v["version"].as_str()).map(String::from).collect())
+}
+
 /// Última versión estable del cargador para una versión de Minecraft.
 pub async fn latest_version(loader: &str, mc: &str) -> Result<String> {
     match loader {
@@ -69,7 +131,12 @@ pub async fn latest_version(loader: &str, mc: &str) -> Result<String> {
         _ => {}
     }
     let url = format!("{}/versions/loader/{mc}", meta_base(loader, mc)?);
-    let list: Vec<Value> = fetch_json(&url).await?;
+    let res = http().get(&url).send().await?;
+    // Fabric responde 400 o 404 cuando no existe para esa versión: se explica en vez de enseñar el error HTTP.
+    let list: Vec<Value> = match res.status().as_u16() {
+        400 | 404 => vec![],
+        _ => res.error_for_status()?.json().await?,
+    };
     if loader == "quilt" {
         // Quilt manda la lista sin ordenar y a veces le falta el perfil de la más nueva:
         // se toma la estable más nueva que sí lo tenga.
@@ -130,7 +197,10 @@ fn stable_versions(list: &[Value]) -> Vec<String> {
 
 /// Forge: la recomendada de la versión de Minecraft, o la más nueva.
 async fn forge_latest(mc: &str) -> Result<String> {
-    let promos: Value = fetch_json("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json").await?;
+    if !forge_installable(mc) {
+        bail!(tr!("TiquiLauncher usa Forge desde Minecraft 1.12.2", "TiquiLauncher supports Forge from Minecraft 1.12.2"));
+    }
+    let promos: Value = fetch_json(FORGE_PROMOS).await?;
     let p = &promos["promos"];
     p[format!("{mc}-recommended")]
         .as_str()
@@ -154,8 +224,8 @@ pub fn neoforge_prefix(mc: &str) -> String {
     }
 }
 
-/// NeoForge: la versión estable más nueva para esa versión de Minecraft (o la beta si no hay).
-async fn neoforge_latest(mc: &str) -> Result<String> {
+/// Todas las versiones publicadas de NeoForge.
+async fn neoforge_versions() -> Result<Vec<String>> {
     let xml = http()
         .get(format!("{NEOFORGE_MAVEN}/maven-metadata.xml"))
         .send()
@@ -163,13 +233,14 @@ async fn neoforge_latest(mc: &str) -> Result<String> {
         .error_for_status()?
         .text()
         .await?;
+    Ok(xml.split("<version>").skip(1).filter_map(|p| p.split("</version>").next()).map(String::from).collect())
+}
+
+/// NeoForge: la versión estable más nueva para esa versión de Minecraft (o la beta si no hay).
+async fn neoforge_latest(mc: &str) -> Result<String> {
     let prefix = neoforge_prefix(mc);
-    let mut versions: Vec<&str> = xml
-        .split("<version>")
-        .skip(1)
-        .filter_map(|p| p.split("</version>").next())
-        .filter(|v| v.starts_with(&prefix))
-        .collect();
+    let mut versions = neoforge_versions().await?;
+    versions.retain(|v| v.starts_with(&prefix));
     versions.sort_by_key(|v| (!v.contains("beta") && !v.contains("alpha"), numeric(v)));
     versions
         .last()
@@ -259,7 +330,7 @@ pub async fn ensure_installed(
             let install: Value = serde_json::from_slice(&read_entry(&mut zip, "install_profile.json")?)?;
             let json = install["json"].as_str().unwrap_or("/version.json").trim_start_matches('/').to_string();
             let profile = read_entry(&mut zip, &json)
-                .map_err(|_| anyhow!(crate::i18n::t("Esta versión de Forge es demasiado antigua para TiquiLauncher (usa Minecraft 1.13 o más nuevo)", "This Forge version is too old for TiquiLauncher (use Minecraft 1.13 or newer)")))?;
+                .map_err(|_| anyhow!(crate::i18n::t("Esta versión de Forge es demasiado antigua para TiquiLauncher (usa Minecraft 1.12.2 o más nuevo)", "This Forge version is too old for TiquiLauncher (use Minecraft 1.12.2 or newer)")))?;
             Ok((profile, install))
         })
         .await??
@@ -322,6 +393,34 @@ mod tests {
         assert!(is_legacy_fabric("fabric", "1.8.9") && is_legacy_fabric("fabric", "1.13.2"));
         assert!(!is_legacy_fabric("fabric", "1.14") && !is_legacy_fabric("fabric", "1.21.11") && !is_legacy_fabric("fabric", "26.3"));
         assert!(!is_legacy_fabric("quilt", "1.8.9"));
+    }
+
+    #[test]
+    fn forge_desde_1_12_2() {
+        for v in ["1.12.2", "1.13.2", "1.21", "26.4.1"] {
+            assert!(forge_installable(v), "{v}");
+        }
+        for v in ["1.12.1", "1.12", "1.8.9", "1.0", "26.4-snapshot-1", "1.7.10_pre4", ""] {
+            assert!(!forge_installable(v), "{v}");
+        }
+    }
+
+    /// Con internet: cargo test --lib -- --ignored versiones_reales
+    #[tokio::test]
+    #[ignore]
+    async fn versiones_reales() {
+        let all: Vec<String> = ["26.4.1", "1.21.1", "1.20.1", "1.14.4", "1.14", "1.13.2", "1.13", "1.12.2", "1.12", "1.8.9", "1.7.10", "1.0", "24w14a"].map(String::from).to_vec();
+        for (loader, esperado) in [
+            ("vanilla", all.join(" ")),
+            ("fabric", "26.4.1 1.21.1 1.20.1 1.14.4 1.14 1.13.2 1.12.2 1.8.9 1.7.10 24w14a".into()),
+            ("quilt", "26.4.1 1.21.1 1.20.1 1.14.4 24w14a".into()),
+            ("forge", "26.4.1 1.21.1 1.20.1 1.14.4 1.13.2 1.12.2".into()),
+            ("neoforge", "26.4.1 1.21.1".into()),
+        ] {
+            assert_eq!(supported_versions(loader, &all).await.unwrap().join(" "), esperado, "{loader}");
+        }
+        let e = latest_version("fabric", "1.0").await.unwrap_err().to_string();
+        assert!(!e.contains("http"), "{e}");
     }
 
     #[test]

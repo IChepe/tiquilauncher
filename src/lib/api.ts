@@ -18,11 +18,17 @@ export type Instance = {
   accent: number;
   /** Cliente integrado: "tiquiclient" = Fabric con el mod TiquiClient y FPS Boost. */
   client?: string | null;
+  /** Solo para esta instancia; null = los ajustes generales. */
+  ramMb?: number | null;
+  javaPath?: string | null;
+  javaArgs?: string | null;
 };
 
 export type Settings = {
   ramMb: number;
   javaPath: string | null;
+  /** Argumentos extra de Java. */
+  javaArgs: string;
   showSnapshots: boolean;
   theme: ThemeId;
   animations: boolean;
@@ -187,6 +193,8 @@ export type GameState = { instance: string; running: boolean; code: number | nul
 
 export const api = {
   appInfo: () => invoke<{ version: string; curseforge: boolean }>("app_info"),
+  /** Versiones de Minecraft que existen para ese cargador. */
+  loaderVersions: (loader: string) => invoke<string[]>("loader_versions", { loader }),
   versions: (snapshots: boolean) => invoke<VersionEntry[]>("get_versions", { snapshots }),
   listInstances: () => invoke<Instance[]>("list_instances"),
   createInstance: (name: string, version: string, loader: Loader, client: string | null = null) =>
@@ -195,6 +203,8 @@ export const api = {
   openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
   gameTextures: (paths: string[]) => invoke<Record<string, string>>("game_textures", { paths }),
   readImageFile: (path: string) => invoke<string>("read_image_file", { path }),
+  /** null = usar los ajustes generales. */
+  setInstanceJava: (id: string, ramMb: number | null, javaPath: string | null, javaArgs: string | null) => invoke<Instance>("set_instance_java", { id, ramMb, javaPath, javaArgs }),
   setInstanceIcon: (id: string, data: string | null) => invoke<Instance>("set_instance_icon", { id, data }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),

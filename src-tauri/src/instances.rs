@@ -30,6 +30,13 @@ pub struct Instance {
     /// Cliente integrado: "tiquiclient" = Fabric con el mod TiquiClient y FPS Boost.
     #[serde(default)]
     pub client: Option<String>,
+    /// Memoria, Java y argumentos solo para esta instancia; None = los ajustes generales.
+    #[serde(default)]
+    pub ram_mb: Option<u32>,
+    #[serde(default)]
+    pub java_path: Option<String>,
+    #[serde(default)]
+    pub java_args: Option<String>,
 }
 
 fn vanilla() -> String {
@@ -41,6 +48,8 @@ fn vanilla() -> String {
 pub struct Settings {
     pub ram_mb: u32,
     pub java_path: Option<String>,
+    /// Argumentos extra de Java ("-XX:+UseZGC").
+    pub java_args: String,
     pub show_snapshots: bool,
     /// bosque | carreta | tricolor | arenal
     pub theme: String,
@@ -59,6 +68,7 @@ impl Default for Settings {
         Self {
             ram_mb: 4096,
             java_path: None,
+            java_args: String::new(),
             show_snapshots: false,
             theme: "bosque".into(),
             animations: true,
@@ -158,6 +168,9 @@ pub fn create(
         icon_url,
         icon_data: None,
         client: None,
+        ram_mb: None,
+        java_path: None,
+        java_args: None,
     };
     save(root, &inst)?;
     Ok(inst)
@@ -171,21 +184,96 @@ pub fn delete(root: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
+fn check_java(ram_mb: u32, path: Option<&str>, args: &str) -> Result<()> {
+    if !(1024..=65536).contains(&ram_mb) {
+        bail!(crate::i18n::t("La RAM debe estar entre 1 y 64 GB", "RAM must be between 1 and 64 GB"));
+    }
+    if let Some(p) = path.map(str::trim).filter(|p| !p.is_empty()) {
+        crate::java::check_path(p)?;
+    }
+    crate::java::check_args(args)
+}
+
+/// Guarda la memoria y el Java de una instancia (None = usar los ajustes generales).
+pub fn set_java(root: &Path, id: &str, ram_mb: Option<u32>, java_path: Option<String>, java_args: Option<String>) -> Result<Instance> {
+    check_java(ram_mb.unwrap_or(4096), java_path.as_deref(), java_args.as_deref().unwrap_or(""))?;
+    let mut inst = get(root, id)?;
+    inst.ram_mb = ram_mb;
+    inst.java_path = java_path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
+    inst.java_args = java_args.map(|a| a.trim().to_string());
+    save(root, &inst)?;
+    Ok(inst)
+}
+
+/// Ajustes con los que se abre una instancia: los suyos y, donde no tenga, los generales.
+pub fn effective(inst: &Instance, general: &Settings) -> Settings {
+    let mut s = general.clone();
+    if let Some(r) = inst.ram_mb {
+        s.ram_mb = r;
+    }
+    if inst.java_path.is_some() {
+        s.java_path = inst.java_path.clone();
+    }
+    if let Some(a) = &inst.java_args {
+        s.java_args = a.clone();
+    }
+    s
+}
+
+/// Antes no había dónde poner argumentos y algunos los escribieron en la ruta de Java: se pasan a su lugar.
+fn move_misplaced_args(mut s: Settings) -> Settings {
+    if s.java_args.is_empty() && s.java_path.as_deref().is_some_and(|p| p.trim_start().starts_with('-')) {
+        s.java_args = s.java_path.take().unwrap_or_default().trim().to_string();
+    }
+    s
+}
+
 pub fn load_settings(root: &Path) -> Settings {
-    std::fs::read(root.join("settings.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    let s = std::fs::read(root.join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    move_misplaced_args(s)
 }
 
 pub fn save_settings(root: &Path, s: &Settings) -> Result<()> {
     if !["bosque", "carreta", "tricolor", "arenal"].contains(&s.theme.as_str()) {
         bail!(crate::i18n::t("Tema desconocido", "Unknown theme"));
     }
-    if !(1024..=65536).contains(&s.ram_mb) {
-        bail!(crate::i18n::t("La RAM debe estar entre 1 y 64 GB", "RAM must be between 1 and 64 GB"));
-    }
+    let old = load_settings(root);
+    // Lo que ya estaba guardado no se vuelve a revisar: no debe estorbar para cambiar otra cosa, como el tema.
+    check_java(s.ram_mb, s.java_path.as_deref().filter(|_| s.java_path != old.java_path), &s.java_args)?;
     std::fs::create_dir_all(root)?;
     std::fs::write(root.join("settings.json"), serde_json::to_vec_pretty(s)?)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ajustes_por_instancia() {
+        // Una instancia y unos ajustes guardados por una versión anterior, sin los campos nuevos.
+        let vieja: Instance = serde_json::from_str(r#"{"id":"a","name":"A","version":"1.20.1","created":1}"#).unwrap();
+        let general: Settings = serde_json::from_str(r#"{"ramMb":6144,"javaPath":null}"#).unwrap();
+        let s = effective(&vieja, &general);
+        assert_eq!((s.ram_mb, s.java_path, s.java_args.as_str()), (6144, None, ""));
+
+        let dir = std::env::temp_dir().join(format!("tiqui-inst-{}", std::process::id()));
+        save(&dir, &vieja).unwrap();
+        set_java(&dir, "a", Some(8192), None, Some(" -XX:+UseZGC ".into())).unwrap();
+        let general = Settings { java_args: "-Dgeneral=1".into(), ..general };
+        let s = effective(&get(&dir, "a").unwrap(), &general);
+        assert_eq!((s.ram_mb, s.java_args.as_str()), (8192, "-XX:+UseZGC"));
+        // Vacío a propósito: no hereda los generales. None: sí.
+        set_java(&dir, "a", None, None, Some(String::new())).unwrap();
+        assert_eq!(effective(&get(&dir, "a").unwrap(), &general).java_args, "");
+        set_java(&dir, "a", None, None, None).unwrap();
+        assert_eq!(effective(&get(&dir, "a").unwrap(), &general).java_args, "-Dgeneral=1");
+        assert!(set_java(&dir, "a", Some(100), None, None).is_err() && set_java(&dir, "a", None, None, Some("hola".into())).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+
+        let s = move_misplaced_args(serde_json::from_str(r#"{"javaPath":"-Xmx5G -XX:+UseZGC"}"#).unwrap());
+        assert_eq!((s.java_path, s.java_args.as_str()), (None, "-Xmx5G -XX:+UseZGC"));
+        let s = move_misplaced_args(serde_json::from_str(r#"{"javaPath":"C:/java/javaw.exe"}"#).unwrap());
+        assert_eq!(s.java_path.as_deref(), Some("C:/java/javaw.exe"));
+    }
 }

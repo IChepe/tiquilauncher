@@ -166,6 +166,7 @@ pub async fn prepare(
     download::emit_progress(app, id, crate::i18n::t("Leyendo versión", "Reading version"), 0, 0);
     let mut v = load_version_json(root, &inst.version).await?;
 
+    let java_args = java::split_args(&settings.java_args);
     // Java (antes que el cargador: el instalador de Forge/NeoForge lo necesita).
     let java = match settings.java_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(custom) => PathBuf::from(custom),
@@ -175,6 +176,7 @@ pub async fn prepare(
                 .as_ref()
                 .map(|j| j.component.clone())
                 .unwrap_or_else(|| "jre-legacy".into());
+            java::check_gc(&component, &java_args)?;
             java::ensure_runtime(app, root, id, &component).await?
         }
     };
@@ -436,15 +438,7 @@ pub async fn prepare(
         out
     };
 
-    let mut args: Vec<String> = vec![
-        format!("-Xmx{}M", settings.ram_mb),
-        "-XX:+UnlockExperimentalVMOptions".into(),
-        "-XX:+UseG1GC".into(),
-        "-XX:G1NewSizePercent=20".into(),
-        "-XX:G1ReservePercent=20".into(),
-        "-XX:MaxGCPauseMillis=50".into(),
-        "-XX:G1HeapRegionSize=32M".into(),
-    ];
+    let mut args = java::memory_args(settings.ram_mb, &java_args);
     match &v.arguments {
         Some(a) => args.extend(a.jvm.iter().flat_map(|x| x.values())),
         None => args.extend([

@@ -14,12 +14,13 @@
 
   let ramGb = $state(Math.round(app.settings.ramMb / 1024));
   let javaPath = $state(app.settings.javaPath ?? "");
+  let javaArgs = $state(app.settings.javaArgs ?? "");
   let showSnapshots = $state(app.settings.showSnapshots);
   let saving = $state(false);
 
   async function save() {
     saving = true;
-    const next = { ...app.settings, ramMb: ramGb * 1024, javaPath: javaPath.trim() || null, showSnapshots };
+    const next = { ...app.settings, ramMb: ramGb * 1024, javaPath: javaPath.trim() || null, javaArgs: javaArgs.trim(), showSnapshots };
     try {
       await api.saveSettings(next);
       app.settings = next;
@@ -136,6 +137,11 @@
     <label class="field">
       <span>{t("Ruta de Java personalizada (opcional)")}</span>
       <input bind:value={javaPath} placeholder={t("Vacío = TiquiLauncher descarga el Java correcto")} />
+    </label>
+    <label class="field">
+      <span>{t("Argumentos de Java (opcional)")}</span>
+      <input bind:value={javaArgs} placeholder="-XX:+UseZGC" spellcheck="false" autocomplete="off" />
+      <small class="muted">{t("Para usuarios avanzados. Mandan sobre los del launcher: si pones -Xmx, se usa esa memoria. Cada instancia puede tener los suyos.")}</small>
     </label>
     <label class="toggle">
       <input type="checkbox" bind:checked={showSnapshots} />

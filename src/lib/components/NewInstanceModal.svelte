@@ -29,12 +29,36 @@
   // Forge pide que quien automatice su instalación invite a apoyarlos.
   const FORGE_SUPPORT = "https://www.patreon.com/LexManos/";
 
-  // TiquiClient solo existe para algunas versiones: la lista se limita a esas.
-  const shown = $derived(isClient ? versions.filter((v) => clientVersions.includes(v.id)) : versions);
+  // Cada cargador existe solo para algunas versiones: la lista se limita a esas.
+  let available = $state<Record<string, Set<string>>>({});
+  let loadingLoader = $state(false);
+  const ready = $derived(loader === "vanilla" || isClient || !!available[loader]);
+  const shown = $derived(
+    loader === "vanilla" ? versions : isClient ? versions.filter((v) => clientVersions.includes(v.id)) : versions.filter((v) => available[loader]?.has(v.id)),
+  );
+  const busy = $derived(loading || loadingLoader);
 
-  function pick(id: Kind) {
+  /** Si la versión elegida no existe para este cargador, pasa a la más nueva que sí. */
+  function fix() {
+    if (!shown.some((v) => v.id === version)) version = (shown.find((v) => v.type === "release") ?? shown[0])?.id ?? "";
+  }
+
+  async function pick(id: Kind) {
     loader = id;
-    if (!shown.some((v) => v.id === version)) version = shown[0]?.id ?? "";
+    error = null;
+    if (!ready) {
+      loadingLoader = true;
+      try {
+        available[id] = new Set(await api.loaderVersions(id));
+      } catch (e) {
+        if (loader === id) error = t("No se pudo consultar qué versiones tiene {loader}. Revisa tu internet y vuelve a tocarlo.", { loader: loaders.find((l) => l.id === id)?.label ?? id });
+        console.error(e);
+      }
+      if (loader !== id) return; // ya eligió otro
+      loadingLoader = false;
+    }
+    loadingLoader = false;
+    fix();
   }
 
   async function load() {
@@ -43,7 +67,7 @@
     try {
       if (!clientVersions.length) clientVersions = await api.tiquiclientVersions().catch(() => []);
       versions = await api.versions(snapshots);
-      if (!shown.some((v) => v.id === version)) version = shown[0]?.id ?? "";
+      await pick(loader);
     } catch (e) {
       error = String(e);
     } finally {
@@ -121,8 +145,8 @@
 
     <label class="field">
       <span>{t("Versión de Minecraft")}</span>
-      <select bind:value={version} disabled={loading}>
-        {#if loading}<option>{t("Cargando versiones…")}</option>{/if}
+      <select bind:value={version} disabled={busy || !shown.length}>
+        {#if busy}<option>{t("Cargando versiones…")}</option>{/if}
         {#each shown as v (v.id)}
           <option value={v.id}>{v.id}{v.type === "snapshot" ? "  (snapshot)" : ""}</option>
         {/each}
@@ -140,7 +164,7 @@
   </form>
   {#snippet footer()}
     <button type="button" class="btn" onclick={close}>{t("Cancelar")}</button>
-    <button type="submit" form="new-inst" class="btn primary" disabled={!version || saving || loading}>
+    <button type="submit" form="new-inst" class="btn primary" disabled={!version || saving || busy}>
       {saving ? t("Creando…") : t("Crear instancia")}
     </button>
   {/snippet}
