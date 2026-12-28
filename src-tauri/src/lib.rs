@@ -372,6 +372,11 @@ async fn pets_set(app: AppHandle, auth_state: State<'_, Arc<AuthState>>, pet: Op
 }
 
 #[tauri::command]
+async fn world(country: String) -> CmdResult<capes::World> {
+    capes::world(&country).await.map_err(err)
+}
+
+#[tauri::command]
 async fn hats_catalog() -> CmdResult<Vec<capes::Hat>> {
     capes::hat_catalog().await.map_err(err)
 }
@@ -630,6 +635,7 @@ pub fn run() {
             pets_current,
             pets_set,
             hats_catalog,
+            world,
             hats_model,
             hats_current,
             hats_set,

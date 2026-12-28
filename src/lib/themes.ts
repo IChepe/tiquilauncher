@@ -1,11 +1,15 @@
-// Los 4 temas ticos diseñados en Figma.
+// Los 4 temas ticos diseñados en Figma y los temas por país (paises.ts).
 
 import { t } from "./i18n.svelte";
+import { PAISES, type PaisId } from "./paises";
 
-export type ThemeId = "bosque" | "carreta" | "tricolor" | "arenal";
+export type TicoId = "bosque" | "carreta" | "tricolor" | "arenal";
+export type ThemeId = TicoId | PaisId;
 
 export type Theme = {
   id: ThemeId;
+  /** Tema de la International Update. */
+  pais?: boolean;
   name: string;
   desc: string;
   font: string;
@@ -41,7 +45,7 @@ type FigmaSpec = {
   medWeight?: string;
 };
 
-function figma(s: FigmaSpec): Record<string, string> {
+export function figma(s: FigmaSpec): Record<string, string> {
   return {
     "logo-a": s.logo[0], "logo-b": s.logo[1], "logo-ink": s.logo[2],
     "play-a": s.play[0], "play-b": s.play[1], "play-ink": s.play[2],
@@ -63,7 +67,7 @@ function figma(s: FigmaSpec): Record<string, string> {
   };
 }
 
-export const THEMES: Record<ThemeId, Theme> = {
+const TICOS: Record<TicoId, Theme> = {
   bosque: {
     id: "bosque",
     name: "Bosque Nuboso",
@@ -150,7 +154,9 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
 };
 
-export const THEME_LIST = Object.values(THEMES);
+export const TICO_LIST = Object.values(TICOS);
+export const PAIS_LIST = Object.values(PAISES);
+export const THEMES: Record<ThemeId, Theme> = { ...TICOS, ...PAISES };
 
 export function applyTheme(id: ThemeId) {
   const t = THEMES[id] ?? THEMES.bosque;

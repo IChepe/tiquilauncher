@@ -3,13 +3,15 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { app } from "$lib/state.svelte";
-  import { api, type LibrarySkin, type Partner, type SkinProfile, type TiquiCape, type PetCatalog, type PetItem, type TiquiHat, type TiquiWing } from "$lib/api";
+  import { api, type LibrarySkin, type Partner, type SkinProfile, type TiquiCape, type PetCatalog, type PetItem, type TiquiHat, type TiquiWing, type World } from "$lib/api";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
+  import Paises from "./Paises.svelte";
   import Partners, { type Exclusive } from "./Partners.svelte";
   import SkinThumb from "./SkinThumb.svelte";
   import SkinViewer from "./SkinViewer.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
+  import { PAIS_CODES } from "$lib/paises";
   import { parsePet, petValue, type PetStyle } from "$lib/pets3d";
 
   let profile = $state<SkinProfile | null>(null);
@@ -32,8 +34,39 @@
   let claims = $state<string[]>([]);
   let claiming = $state(false);
   let exclusive = $state<Exclusive | null>(null);
-  const exclusiveCapes = $derived(partners.flatMap((p) => p.capes));
-  const exclusiveWings = $derived(partners.flatMap((p) => p.wings));
+  // International Update: los países ya descargados (se piden al abrirlos)
+  let worlds = $state<Record<string, World>>({});
+  let openWorld = $state<string | null>(null);
+  let worldLoading = $state(false);
+  let worldError = $state<string | null>(null);
+  const worldList = $derived(Object.values(worlds));
+
+  async function loadWorld(code: string) {
+    if (!worlds[code]) worlds = { ...worlds, [code]: await api.world(code) };
+  }
+  async function showWorld(code: string | null) {
+    openWorld = code;
+    worldError = null;
+    if (!code) return;
+    worldLoading = true;
+    try {
+      await loadWorld(code);
+    } catch (e) {
+      if (openWorld === code) worldError = String(e);
+    } finally {
+      if (openWorld === code) worldLoading = false;
+    }
+  }
+  // Si llevas puesto algo de un país, se descarga para poder verlo en 3D.
+  $effect(() => {
+    for (const id of [myCape, myWings]) {
+      const code = /^([a-z]{2})_/.exec(id ?? "")?.[1];
+      if (code && (Object.values(PAIS_CODES) as string[]).includes(code)) loadWorld(code).catch(() => {});
+    }
+  });
+
+  const exclusiveCapes = $derived([...partners.flatMap((p) => p.capes), ...worldList.flatMap((w) => w.capes)]);
+  const exclusiveWings = $derived([...partners.flatMap((p) => p.wings), ...worldList.flatMap((w) => w.wings)]);
   const exclusivePets = $derived(partners.flatMap((p) => p.pets));
   // Deja de contar como "viendo" si después se elige otra cosa del catálogo.
   const viewing = $derived.by(() => {
@@ -180,7 +213,7 @@
   const mine = $derived(petCatalog ? parsePet(myPet, petCatalog.colors) : null);
   const shownPet = $derived(petDraft ?? mine);
   // Una exclusiva sin reclamar se puede ver, pero no personalizar.
-  const petInfo = $derived([...(petCatalog?.pets ?? []), ...exclusivePets.filter((p) => claims.includes(`pet:${p.id}`))].find((p) => p.id === petDraft?.id) ?? null);
+  const petInfo = $derived([...(petCatalog?.pets ?? []), ...exclusivePets.filter((p) => claims.includes(`pet:${p.id}`)), ...worldList.flatMap((w) => w.pets)].find((p) => p.id === petDraft?.id) ?? null);
   const petChanged = $derived(petDraft !== null && petCatalog !== null && petValue(petDraft, petCatalog.colors) !== myPet);
   const petCollections = $derived.by(() => {
     const groups = new Map<string, PetItem[]>(), q = petSearch.trim().toLowerCase();
@@ -429,6 +462,18 @@
         onview={viewExclusive}
         onwear={wearExclusive}
         onclaim={claimFrom}
+      />
+      <Paises
+        {worlds}
+        open={openWorld}
+        loading={worldLoading}
+        error={worldError}
+        {viewing}
+        {worn}
+        busy={capeSaving || wingsSaving || hatSaving || petSaving}
+        onopen={showWorld}
+        onview={viewExclusive}
+        onwear={wearExclusive}
       />
       <div class="card block">
         <h2>{t("Tu skin")}</h2>

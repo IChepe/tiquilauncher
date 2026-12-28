@@ -62,6 +62,7 @@ export type SkinProfile = {
 export type TiquiCape = {
   id: string;
   name: string;
+  nameEn?: string;
   collection: string;
   series: string;
   /** La textura mide 64·scale × 32·scale. */
@@ -114,6 +115,7 @@ export type HatModelData = {
 export type TiquiWing = {
   id: string;
   name: string;
+  nameEn?: string;
   collection: string;
   series: string;
   /** Capa que hace conjunto con estas alas. */
@@ -158,6 +160,8 @@ export type Partner = {
   hats: TiquiHat[];
   pets: PetItem[];
 };
+/** Piezas de un país (International Update). */
+export type World = { id: string; capes: TiquiCape[]; wings: TiquiWing[]; hats: TiquiHat[]; pets: PetItem[] };
 export type LibrarySkin = { id: string; name: string; variant: "classic" | "slim"; added: number; dataUrl: string };
 
 export type ContentKind = "mod" | "modpack" | "resourcepack" | "shader" | "datapack";
@@ -235,6 +239,7 @@ export const api = {
   petsModel: (id: string, accessory = false) => invoke<PetModelData>("pets_model", { id, accessory }),
   petsCurrent: () => invoke<string | null>("pets_current"),
   petsSet: (pet: string | null) => invoke<string | null>("pets_set", { pet }),
+  world: (country: string) => invoke<World>("world", { country }),
   hatsCatalog: () => invoke<TiquiHat[]>("hats_catalog"),
   hatsModel: (id: string) => invoke<HatModelData>("hats_model", { id }),
   hatsCurrent: () => invoke<string | null>("hats_current"),

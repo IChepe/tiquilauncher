@@ -44,7 +44,8 @@ const quitarSql = (env, uuid) => [
   env.DB.prepare("DELETE FROM hats WHERE uuid = ? AND hat = ?").bind(uuid, CASCO),
 ];
 
-export async function ponerStaff(env, discord, nick, ahora) {
+/** mover = lo reparte el Owner: si el nick estaba ligado a otra cuenta, pasa a esta. */
+export async function ponerStaff(env, discord, nick, ahora, mover = false) {
   if (!NICK.test(String(nick ?? ""))) return { estado: "nick_invalido" };
   let p;
   try {
@@ -55,11 +56,12 @@ export async function ponerStaff(env, discord, nick, ahora) {
   }
   if (!p) return { estado: "nick_no_existe", nick };
   const otro = await env.DB.prepare("SELECT discord FROM staff WHERE uuid = ?").bind(p.uuid).first();
-  if (otro && otro.discord !== String(discord)) return { estado: "nick_ocupado", nick: p.nick };
+  if (otro && otro.discord !== String(discord) && !mover) return { estado: "nick_ocupado", nick: p.nick };
   const antes = await env.DB.prepare("SELECT uuid, nick FROM staff WHERE discord = ?").bind(String(discord)).first();
   const cambia = antes && antes.uuid !== p.uuid;
   await env.DB.batch([
     ...(cambia ? quitarSql(env, antes.uuid) : []),
+    env.DB.prepare("DELETE FROM staff WHERE uuid = ? AND discord <> ?").bind(p.uuid, String(discord)),
     env.DB.prepare("INSERT INTO staff (discord, uuid, nick, at) VALUES (?, ?, ?, ?) ON CONFLICT(discord) DO UPDATE SET uuid = excluded.uuid, nick = excluded.nick, at = excluded.at").bind(String(discord), p.uuid, p.nick, ahora),
     env.DB.prepare("INSERT OR IGNORE INTO claims (uuid, item, partner, at) VALUES (?, ?, 'staff', ?)").bind(p.uuid, ITEM, ahora),
     env.DB.prepare("INSERT INTO hats (uuid, hat, updated) VALUES (?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET hat = excluded.hat, updated = excluded.updated").bind(p.uuid, CASCO, ahora),

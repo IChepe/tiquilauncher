@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { ThemeId } from "$lib/themes";
+  import { THEMES, type ThemeId } from "$lib/themes";
 
   // Medidas en píxeles de las imágenes originales (2000 × 483).
   const W = 2000;
@@ -117,7 +117,7 @@
 
 <script lang="ts">
   // Banners pixel art del Figma, con animaciones encima (rana, lava, rueda, bandera).
-  let { theme, animated = false }: { theme: ThemeId; animated?: boolean } = $props();
+  let { theme, animated = false, velo = false }: { theme: ThemeId; animated?: boolean; velo?: boolean } = $props();
 
   let box = $state<HTMLDivElement>();
   let fit = $state({ s: 1, x: 0, y: 0 });
@@ -140,7 +140,7 @@
   $effect(() => {
     const t = theme;
     fx = null;
-    if (!animated) return;
+    if (!animated || THEMES[t].pais) return;
     effects(t).then((e) => {
       if (theme === t) fx = e;
     }).catch(() => {});
@@ -157,6 +157,7 @@
 
 <div class="art" bind:this={box}>
   <img src="/banners/{theme}.webp" alt="" draggable="false" />
+  {#if THEMES[theme].pais && velo}<div class="velo"></div>{/if}
   {#if fx}
     <div class="stage" style:transform="translate({fit.x}px, {fit.y}px) scale({fit.s})">
       {#if fx.kind === "bosque"}
@@ -229,6 +230,12 @@
     /* Llena el espacio y recorta por la izquierda (el dibujo está a la derecha). */
     object-fit: cover;
     object-position: right center;
+  }
+  /* Los paisajes de los países son claros: sombra a la izquierda para que se lea el saludo. */
+  .velo {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 88%, transparent) 0%, color-mix(in srgb, var(--bg) 58%, transparent) 32%, transparent 62%);
   }
   .stage {
     position: absolute;

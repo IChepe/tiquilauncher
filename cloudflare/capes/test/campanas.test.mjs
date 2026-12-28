@@ -302,3 +302,15 @@ test("antes de su fecha un partner no existe en ningún lado", async () => {
     assert.match(await (await pide("GET", "/v1/partners")).text(), /"futuro".*"soon":true/); assert.equal(await estado("/v1/partners/futuro/0.png"), 200);
   } finally { PARTNERS.pop(); }
 });
+
+test("staff: el Owner puede pasar a otra persona un nick que estaba en su cuenta", async () => {
+  const fin = conMojang({ Ana_CR: ANA, Beto: BETO }), da = async (discord, nick, mover) => (await pide("POST", "/v1/partners/bot", { discord, nick, mover, accion: "staff" }, { Authorization: "Bearer clave-de-prueba" })).json();
+  try {
+    await da("900001", "Ana_CR"); await da("900001", "Beto"); // el Owner puso los dos desde su cuenta: quedó solo Beto
+    assert.equal((await da("900002", "Beto")).estado, "nick_ocupado"); assert.equal((await da("900002", "Beto", "true")).estado, "nick_ocupado");
+    assert.deepEqual(await da("900002", "Beto", true), { estado: "staff_puesto", nick: "Beto", antes: null });
+    await da("900001", "Ana_CR");
+    assert.deepEqual([await puesto(ANA), await puesto(BETO)], ["x_casco_staff", "x_casco_staff"]);
+    assert.deepEqual((await staff("0", "", "staff_lista")).discords.sort(), ["900001", "900002"]);
+  } finally { fin(); }
+});

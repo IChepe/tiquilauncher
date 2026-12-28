@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type PlayStyle } from "$lib/api";
   import { app } from "$lib/state.svelte";
-  import { THEME_LIST } from "$lib/themes";
+  import { PAIS_LIST, TICO_LIST } from "$lib/themes";
   import HeroArt from "./HeroArt.svelte";
   import Icon from "./Icon.svelte";
   import DonateCard from "./DonateCard.svelte";
@@ -52,8 +52,10 @@
 
   <div class="card group">
     <h2>{t("Tema")}</h2>
-    <div class="themes">
-      {#each THEME_LIST as th (th.id)}
+    {#each [[t("Clásicos"), TICO_LIST], [t("Países de Latinoamérica"), PAIS_LIST]] as const as [title, list] (title)}
+    <h3>{title}</h3>
+    <div class="themes" class:tres={list.length > 4}>
+      {#each list as th (th.id)}
         <button class="theme" class:on={app.settings.theme === th.id} onclick={() => app.setTheme(th.id)}>
           <div class="thumb"><HeroArt theme={th.id} /></div>
           <div class="theme-info">
@@ -64,6 +66,7 @@
         </button>
       {/each}
     </div>
+    {/each}
   </div>
 
   <div class="card group">
@@ -199,6 +202,17 @@
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 12px;
+  }
+  .themes.tres {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  h3 {
+    margin: 16px 0 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  h2 + h3 {
+    margin-top: 0;
   }
   .theme {
     position: relative;

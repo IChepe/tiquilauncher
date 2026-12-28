@@ -24,7 +24,7 @@ const { CAPES } = await import(pathToFileURL(join(root, "src", "capes.js")).href
 const capesDir = join(root, "public", "v1", "capes");
 const outDir = join(root, "public", "v1", "wings");
 mkdirSync(outDir, { recursive: true });
-for (const f of readdirSync(outDir)) unlinkSync(join(outDir, f));
+for (const f of readdirSync(outDir)) if (!/^(?:ar|bo|br|cl|co|cr|cu|ec|sv|gt|ht|hn|mx|ni|pa|py|pe|pr|do|uy|ve)_/.test(f) && !f.startsWith("x_")) unlinkSync(join(outDir, f));
 
 /** Partículas que brillan en la oscuridad. */
 const LUMINOUS = new Set(["brasa", "chispa", "estrella", "luciernaga", "pixel"]);

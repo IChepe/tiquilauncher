@@ -17,7 +17,7 @@ import { CR } from "./mascotas/costarica.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), out = join(root, "public", "v1", "pets");
 mkdirSync(join(out, "acc"), { recursive: true });
-for (const d of [out, join(out, "acc")]) for (const f of readdirSync(d)) if (/^[a-z0-9_]+(\.mini)?\.(json|png)$/.test(f)) rmSync(join(d, f));
+for (const d of [out, join(out, "acc")]) for (const f of readdirSync(d)) if (/^(?!x_)[a-z0-9_]+(\.mini)?\.(json|png)$/.test(f) && !/^(?:ar|bo|br|cl|co|cr|cu|ec|sv|gt|ht|hn|mx|ni|pa|py|pe|pr|do|uy|ve)_/.test(f)) rmSync(join(d, f));
 
 const ids = new Set(), pets = [], accs = [], hoja = [];
 const revisa = (id) => { if (!/^[a-z0-9_]{1,32}$/.test(id) || ids.has(id)) throw new Error("id inválido o repetido: " + id); ids.add(id); };

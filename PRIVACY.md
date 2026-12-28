@@ -32,7 +32,7 @@ Además, como todo sitio web, estos servicios reciben tu dirección IP al conect
 
 El servidor de capas guarda el **UUID de Minecraft** de cada jugador junto con la capa, las alas, el sombrero y la mascota que eligió, los cosméticos exclusivos que reclamó, y las fechas. No guarda tu correo ni tu dirección IP. Si te quitas un cosmético desde el launcher, ese registro se borra. Los exclusivos que reclamaste se guardan para que los conserves; si quieres borrarlos, pídelo en el contacto de abajo. Qué cosméticos usa o reclamó un UUID es información pública: así los demás los ven en el juego. El servidor de CurseForge no guarda nada.
 
-**Solo si eres del staff o partner:** nuestro bot de Discord guarda tu ID de Discord. Del staff también guarda el nick y el UUID de Minecraft que escribes en `/staff`; el nick se consulta en Mojang o en [PlayerDB](https://playerdb.co/) para encontrar la cuenta, y todo se borra cuando dejas el staff. De los partners se consulta en Twitch si su canal está en vivo.
+**Solo si eres del staff o partner:** nuestro bot de Discord guarda tu ID de Discord. Del staff también guarda el nick y el UUID de Minecraft que escribes en `/staff`; el nick se consulta en Mojang o en [PlayerDB](https://playerdb.co/) para encontrar la cuenta, y se borra cuando dejas el staff. También guarda las tareas que tomas, las evidencias que registras y sus reseñas; si quieres borrarlas, pídelo en el contacto de abajo. De los partners se consulta en Twitch si su canal está en vivo.
 
 ### Contacto
 
@@ -68,7 +68,7 @@ Like any website, these services also receive your IP address when you connect. 
 
 The cape server stores each player's **Minecraft UUID** with the cape, wings, hat and pet they picked, the exclusive cosmetics they claimed, and the dates. It does not store your email or IP address. If you take off a cosmetic from the launcher, that record is deleted. Exclusives you claimed are kept so you don't lose them; to have them deleted, ask through the contact below. Which cosmetics a UUID uses or has claimed is public information: that's how others see them in game. The CurseForge server stores nothing.
 
-**Only if you are staff or a partner:** our Discord bot stores your Discord ID. For staff it also stores the Minecraft name and UUID you enter in `/staff`; the name is looked up at Mojang or [PlayerDB](https://playerdb.co/) to find the account, and everything is deleted when you leave the staff. For partners, we ask Twitch whether their channel is live.
+**Only if you are staff or a partner:** our Discord bot stores your Discord ID. For staff it also stores the Minecraft name and UUID you enter in `/staff`; the name is looked up at Mojang or [PlayerDB](https://playerdb.co/) to find the account, and it is deleted when you leave the staff. It also stores the tasks you take, the work you register and its reviews; to have them deleted, ask through the contact below. For partners, we ask Twitch whether their channel is live.
 
 ### Contact
 

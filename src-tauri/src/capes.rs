@@ -83,6 +83,8 @@ pub struct Cape {
     pub id: String,
     pub name: String,
     #[serde(default)]
+    pub name_en: String,
+    #[serde(default)]
     pub collection: String,
     #[serde(default)]
     pub series: String,
@@ -268,6 +270,8 @@ fn wing_default_size() -> f32 {
 pub struct Wing {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub name_en: String,
     #[serde(default)]
     pub collection: String,
     #[serde(default)]
@@ -487,6 +491,65 @@ pub struct PetCatalog {
     pub pets: Vec<PetItem>,
     pub colors: Vec<PetItem>,
     pub accessories: Vec<PetItem>,
+}
+
+/// Piezas de un país (International Update).
+#[derive(Clone, Serialize, Deserialize)]
+pub struct World {
+    pub id: String,
+    pub capes: Vec<Cape>,
+    pub wings: Vec<Wing>,
+    pub hats: Vec<Hat>,
+    pub pets: Vec<PetItem>,
+}
+
+/// Piezas de un país con sus imágenes. Se piden solo al abrir el país y se guardan en memoria.
+pub async fn world(country: &str) -> Result<World> {
+    static C: OnceLock<Mutex<std::collections::HashMap<String, World>>> = OnceLock::new();
+    if country.len() != 2 || !country.bytes().all(|c| c.is_ascii_lowercase()) {
+        bail!(crate::i18n::t("País inválido", "Invalid country"));
+    }
+    let cache = C.get_or_init(Default::default);
+    if let Some(w) = cache.lock().await.get(country) {
+        return Ok(w.clone());
+    }
+    let mut out: World = http()
+        .get(url(&format!("/v1/world/{country}")))
+        .send()
+        .await?
+        .error_for_status()
+        .context(crate::i18n::t("No se pudo cargar este país", "Couldn't load this country"))?
+        .json()
+        .await?;
+    out.capes.retain(|c| valid_id(&c.id) && (1..=16).contains(&c.scale));
+    out.wings.retain(|w| valid_id(&w.id) && w.w <= 128 && w.h <= 128);
+    out.hats.retain(|h| valid_id(&h.id));
+    out.pets.retain(|p| valid_id(&p.id));
+    let mut paths: Vec<String> = Vec::new();
+    paths.extend(out.capes.iter().map(|c| format!("/v1/capes/{}.hd.png", c.id)));
+    paths.extend(out.wings.iter().map(|w| format!("/v1/wings/{}.png", w.id)));
+    paths.extend(out.hats.iter().map(|h| format!("/v1/hats/{}.mini.png?v={}", h.id, h.rev)));
+    paths.extend(out.pets.iter().map(|p| format!("/v1/pets/{}.mini.png?v={}", p.id, p.rev)));
+    use futures::stream::{self, StreamExt, TryStreamExt};
+    let images: Vec<String> = stream::iter(paths)
+        .map(|path| async move {
+            let bytes = http().get(url(&path)).send().await?.error_for_status()?.bytes().await?;
+            anyhow::Ok(crate::skins::data_url(&bytes))
+        })
+        .buffered(16)
+        .try_collect()
+        .await
+        .context(crate::i18n::t("No se pudieron cargar las imágenes de este país", "Couldn't load this country's images"))?;
+    // En el mismo orden en que se pidieron.
+    let slots = (out.capes.iter_mut().map(|c| &mut c.data_url))
+        .chain(out.wings.iter_mut().map(|w| &mut w.data_url))
+        .chain(out.hats.iter_mut().map(|h| &mut h.data_url))
+        .chain(out.pets.iter_mut().map(|p| &mut p.data_url));
+    for (slot, image) in slots.zip(images) {
+        *slot = image;
+    }
+    cache.lock().await.insert(country.to_string(), out.clone());
+    Ok(out)
 }
 
 /// Mensaje que se firma para cambiar la mascota (debe coincidir con cloudflare/capes/src/index.js).

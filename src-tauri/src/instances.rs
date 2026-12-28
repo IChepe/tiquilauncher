@@ -233,8 +233,16 @@ pub fn load_settings(root: &Path) -> Settings {
     move_misplaced_args(s)
 }
 
+/// Los 4 temas ticos y uno por país (src/lib/paises.ts).
+const THEMES: [&str; 25] = [
+    "bosque", "carreta", "tricolor", "arenal",
+    "argentina", "bolivia", "brasil", "chile", "colombia", "costarica", "cuba",
+    "ecuador", "elsalvador", "guatemala", "haiti", "honduras", "mexico", "nicaragua",
+    "panama", "paraguay", "peru", "puertorico", "dominicana", "uruguay", "venezuela",
+];
+
 pub fn save_settings(root: &Path, s: &Settings) -> Result<()> {
-    if !["bosque", "carreta", "tricolor", "arenal"].contains(&s.theme.as_str()) {
+    if !THEMES.contains(&s.theme.as_str()) {
         bail!(crate::i18n::t("Tema desconocido", "Unknown theme"));
     }
     let old = load_settings(root);

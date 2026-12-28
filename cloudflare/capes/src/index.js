@@ -25,6 +25,7 @@
 import { CAPES } from "./capes.js";
 import { WINGS } from "./wings.js";
 import { HATS } from "./hats.js";
+import { MUNDO, delMundo } from "./mundo.js";
 import { PETS, PET_ACCESSORIES, PET_COLORS } from "./pets.js";
 import { MOJANG_KEYS } from "./mojang-keys.js";
 import { PARTNERS, anunciado, clave, duenoDe, esExclusivo, exclusivos, partner } from "./partners.js";
@@ -102,7 +103,7 @@ export const petMessage = (uuid, ts, pet) => `tiquipet:${uuid}:${ts}:${pet ?? ""
 /** Mensaje que firma el launcher para reclamar los exclusivos de un partner. */
 export const claimMessage = (uuid, ts, partner) => `tiquiclaim:${uuid}:${ts}:${partner ?? ""}`;
 
-const buscar = (lista, tipo, id) => lista.find((x) => x.id === id) ?? exclusivos(tipo).find((x) => x.id === id);
+const buscar = (lista, tipo, id) => lista.find((x) => x.id === id) ?? delMundo(tipo, id) ?? exclusivos(tipo).find((x) => x.id === id);
 
 const PET_SIZES = { chica: 0.8, normal: 1, grande: 1.2 };
 /**
@@ -187,7 +188,7 @@ async function mismaClave(a, b) {
 
 /**
  * Lo que pide TiquiBot, con la clave CAMPAIGN_KEY: { discord, accion: "activar" | "desactivar" | "estado" }
- * de los partners, o { accion: "staff", discord, nick }, "staff_quitar" y "staff_lista" del casco del staff.
+ * de los partners, o { accion: "staff", discord, nick, mover }, "staff_quitar" y "staff_lista" del casco del staff.
  */
 async function delBot(request, env) {
   const auth = request.headers.get("Authorization") ?? "";
@@ -200,7 +201,7 @@ async function delBot(request, env) {
   }
   if (b?.accion === "staff_lista") return json(await listaStaff(env));
   if (/^staff(_quitar)?$/.test(b?.accion) && /^\d{5,20}$/.test(String(b.discord))) {
-    return json(b.accion === "staff" ? await ponerStaff(env, b.discord, b.nick, Math.floor(Date.now() / 1000)) : await quitarStaff(env, b.discord));
+    return json(b.accion === "staff" ? await ponerStaff(env, b.discord, b.nick, Math.floor(Date.now() / 1000), b.mover === true) : await quitarStaff(env, b.discord));
   }
   const hacer = Object.hasOwn(ACCIONES, b?.accion ?? "") ? ACCIONES[b.accion] : null;
   if (!hacer || !/^\d{5,20}$/.test(String(b.discord))) return json({ error: "Petición inválida" }, 400);
@@ -265,6 +266,13 @@ export default {
     // Catálogo de mascotas
     if (request.method === "GET" && path === "/v1/pets") {
       return json({ pets: PETS, colors: PET_COLORS, accessories: PET_ACCESSORIES }, 200, { "Cache-Control": "public, max-age=300" });
+    }
+
+    // International Update: las piezas de un país
+    const pais = path.match(/^\/v1\/world\/([a-z]{2})$/);
+    if (request.method === "GET" && pais) {
+      if (!Object.hasOwn(MUNDO, pais[1])) return json({ error: "No encontrado" }, 404);
+      return json(MUNDO[pais[1]], 200, { "Cache-Control": "public, max-age=300" });
     }
 
     // Partners con sus exclusivos, y si se pueden reclamar ahora

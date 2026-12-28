@@ -62,7 +62,7 @@
 </script>
 
 <div class="login">
-  <div class="bg"><HeroArt theme={app.settings.theme} animated={app.settings.animations} /></div>
+  <div class="bg"><HeroArt theme={app.settings.theme} animated={app.settings.animations} velo /></div>
   <div class="shade"></div>
   <header class="bar" data-tauri-drag-region>
     <span class="brand" data-tauri-drag-region><span class="logo"><FrogMark size={18} /></span> TiquiLauncher</span>

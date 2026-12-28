@@ -14,7 +14,7 @@
 //   <id>.hd.png    textura completa a su escala (primer fotograma)
 //   <id>.anim.png  solo si es animada: las caras de afuera (10s × 16s) una debajo de otra
 
-import { writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { decodePng, encodePng } from "./png.mjs";
@@ -214,8 +214,9 @@ function shrink(s, face) {
 }
 
 const out = join(root, "public", "v1", "capes");
-rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+// Las de los países (International Update) y los exclusivos (x_…) no se tocan.
+for (const f of readdirSync(out)) if (!/^(?:ar|bo|br|cl|co|cr|cu|ec|sv|gt|ht|hn|mx|ni|pa|py|pe|pr|do|uy|ve)_/.test(f) && !f.startsWith("x_")) rmSync(join(out, f));
 const write = (name, t) => writeFileSync(join(out, name), encodePng(t.w, t.h, t.data));
 const catalog = [];
 
